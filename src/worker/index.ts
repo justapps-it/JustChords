@@ -313,7 +313,8 @@ async function transcribe(req: Request, url: URL, env: Env) {
   const key = `tr:${ip}:${new Date().toISOString().slice(0, 10)}`;
   const used = Number((await env.USERS.get(key, 'json')) ?? 0);
   if (used + secs > DAILY_SECONDS) throw new HttpError(429, 'daily limit');
-  await env.USERS.put(key, JSON.stringify(Math.ceil(used + secs)));
+  // A failed write (e.g. the daily KV write quota) must not block the feature.
+  await env.USERS.put(key, JSON.stringify(Math.ceil(used + secs))).catch(() => {});
   const lang = (url.searchParams.get('lang') ?? '').match(/^[a-z]{2}$/)?.[0];
   const offset = Math.max(0, Math.min(3600, Number(url.searchParams.get('offset')) || 0));
   // The audio is only passed to the model, never stored.
@@ -560,7 +561,7 @@ async function limit(req: Request, env: Env, what: string, n: number) {
   const key = `rl:${what}:${ip}:${new Date().toISOString().slice(0, 13)}`;
   const count = ((await env.USERS.get(key, 'json')) as number | null) ?? 0;
   if (count >= n) throw new HttpError(429, 'too many attempts, try again later');
-  await env.USERS.put(key, JSON.stringify(count + 1), { expirationTtl: 3700 });
+  await env.USERS.put(key, JSON.stringify(count + 1), { expirationTtl: 3700 }).catch(() => {});
 }
 
 // ------------------------------------------------------------------ playlists
