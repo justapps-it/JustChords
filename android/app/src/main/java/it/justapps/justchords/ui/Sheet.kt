@@ -101,7 +101,13 @@ fun SheetLine(line: Line, opts: RenderOptions, scale: Float = 1f, onChord: ((Str
 
 /** The song body as LazyColumn items: sections with their labels; the chorus gets the orange rule of the site. */
 @OptIn(ExperimentalFoundationApi::class)
-fun LazyListScope.sheetItems(song: ParsedSong, opts: RenderOptions, scale: Float, onChord: ((String) -> Unit)?) {
+/** Keys of the items [sheetItems] adds, in order. */
+fun sheetKeys(song: ParsedSong): List<String> = song.sections.flatMapIndexed { si, s ->
+    (if (!s.label.isNullOrEmpty()) listOf("h$si") else emptyList()) + s.lines.indices.map { "l$si-$it" }
+}
+
+/** [current]: the line being sung (play-along), highlighted. */
+fun LazyListScope.sheetItems(song: ParsedSong, opts: RenderOptions, scale: Float, current: String? = null, onChord: ((String) -> Unit)?) {
     song.sections.forEachIndexed { si, s ->
         if (!s.label.isNullOrEmpty()) item(key = "h$si") {
             Text(
@@ -115,8 +121,9 @@ fun LazyListScope.sheetItems(song: ParsedSong, opts: RenderOptions, scale: Float
             item(key = "l$si-$li") {
                 val chorus = s.kind == SectionKind.CHORUS
                 val bar = JustOrange.copy(alpha = 0.5f)
+                val now = current == "l$si-$li"
                 Row(
-                    Modifier.padding(horizontal = 20.dp).then(
+                    Modifier.then(if (now) Modifier.padding(horizontal = 8.dp).clip(RoundedCornerShape(10.dp)).background(JustOrange.copy(alpha = 0.14f)).padding(horizontal = 12.dp) else Modifier.padding(horizontal = 20.dp)).then(
                         // The chorus gets a continuous orange rule on the left, like the website.
                         if (chorus) Modifier.drawBehind { drawRect(bar, size = Size(3.dp.toPx(), size.height)) }.padding(start = 15.dp) else Modifier,
                     ),

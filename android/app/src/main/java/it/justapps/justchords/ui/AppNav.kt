@@ -152,6 +152,7 @@ private fun Routes(nav: NavHostController) {
         composable("find?q={q}&url={url}&t={t}&a={a}&yt={yt}") { e ->
             FindScreen(e.arg("q"), e.arg("url"), e.arg("t"), e.arg("a"), e.arg("yt"))
         }
+        composable("theme/{id}") { e -> ThemeScreen(e.arg("id")!!) }
         composable("tools") { ToolsScreen() }
         composable("learn") { LearnScreen() }
         composable("course/{id}") { e -> CourseScreen(e.arg("id")!!) }

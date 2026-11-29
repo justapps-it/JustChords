@@ -144,6 +144,7 @@ fun HomeScreen() {
             }
             if (q.isBlank()) {
                 item { ToolsRow(Modifier.padding(top = 16.dp)) }
+                item { ThemesRow(Modifier.padding(top = 12.dp)) }
                 item { RecsSection() }
             }
             item {
