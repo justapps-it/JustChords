@@ -5,6 +5,8 @@ import it.justapps.justchords.core.Levels
 import it.justapps.justchords.core.Profile
 import it.justapps.justchords.core.SearchResult
 import it.justapps.justchords.core.Sources
+import it.justapps.justchords.core.ThemeSong
+import it.justapps.justchords.core.Themes
 import it.justapps.justchords.core.Word
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -117,6 +119,44 @@ class Api(
             c.edit().putString(key, JSONObject().put("t", now()).put("v", v).toString()).apply()
         }
         return v
+    }
+
+    /** GET on the public Deezer API, straight from the phone (no Worker). */
+    private suspend fun deezer(path: String): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val c = URL("https://api.deezer.com$path").openConnection() as HttpURLConnection
+            c.connectTimeout = 10000
+            c.readTimeout = 15000
+            c.setRequestProperty("Accept", "application/json")
+            try {
+                if (c.responseCode in 200..299) c.inputStream.use { readCapped(it) }.takeIf { !it.contains("\"error\"") } else null
+            } finally {
+                c.disconnect()
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * "Il meglio del <year>": a best-of playlist found on Deezer, or the current
+     * chart when none is found. Kept on the phone for a day.
+     */
+    suspend fun yearHits(year: Int, lang: String): List<ThemeSong> {
+        val key = "theme-year-$year-$lang"
+        cache?.getString(key, null)?.let { raw ->
+            runCatching { JSONObject(raw) }.getOrNull()?.takeIf { now() - it.optLong("t") < DAY }?.optString("v")?.let { v ->
+                Themes.parseTracks(v).takeIf { it.isNotEmpty() }?.let { return it }
+            }
+        }
+        var tracks: String? = null
+        for (q in Themes.yearQueries(year, lang)) {
+            val id = deezer("/search/playlist?limit=25&q=${enc(q)}")?.let { Themes.pickYearPlaylist(it, year) } ?: continue
+            tracks = deezer("/playlist/$id/tracks?limit=60")?.takeIf { Themes.parseTracks(it).size >= 10 }
+            if (tracks != null) break
+        }
+        if (tracks == null) tracks = deezer("/chart/0/tracks?limit=50")
+        val list = tracks?.let { Themes.parseTracks(it) }.orEmpty()
+        if (list.isNotEmpty()) cache?.edit()?.putString(key, JSONObject().put("t", now()).put("v", tracks).toString())?.apply()
+        return list
     }
 
     /** Downloads a chords page from the phone (only the two song sites). */

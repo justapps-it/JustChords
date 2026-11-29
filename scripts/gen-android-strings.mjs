@@ -1,6 +1,6 @@
 // Generates the Android app's texts from the web app, so both say the same:
 // src/i18n.ts → ui/I18n.kt, src/components/Legal.tsx → ui/LegalText.kt,
-// src/lib/courses.json → assets/courses.json.
+// src/lib/courses.json and themes.json → assets/.
 // Run: node scripts/gen-android-strings.mjs
 import fs from 'fs';
 
@@ -45,4 +45,5 @@ fs.writeFileSync(`${OUT}/LegalText.kt`, lo + '}\n');
 // Courses for "Impara": the same JSON, as an asset.
 fs.mkdirSync('android/app/src/main/assets', { recursive: true });
 fs.copyFileSync('src/lib/courses.json', 'android/app/src/main/assets/courses.json');
+fs.copyFileSync('src/lib/themes.json', 'android/app/src/main/assets/themes.json');
 console.log(Object.keys(it).length, 'strings, legal docs, courses ok');

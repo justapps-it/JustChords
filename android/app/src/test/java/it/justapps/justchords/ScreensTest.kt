@@ -16,6 +16,8 @@ import it.justapps.justchords.core.Word
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.aspectRatio
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,6 +70,21 @@ class ScreensTest {
     }
 
     @Test fun home() { seed(); shot("home", null) }
+    @Test fun themeXmas() { seed(); shot("theme-natale", "theme/natale", "dark") }
+
+    @Test fun themeCovers() {
+        rule.setContent {
+            JustTheme("dark") {
+                androidx.compose.foundation.layout.Column(Modifier.padding(12.dp)) {
+                    for (th in it.justapps.justchords.core.Themes.all) {
+                        it.justapps.justchords.ui.ThemeCover(th, th.title("it", java.time.LocalDate.parse("2026-12-01")), th.sub("it"), Modifier.padding(4.dp).height(170.dp).aspectRatio(1.6f))
+                    }
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onRoot().captureRoboImage("build/outputs/roborazzi/theme-covers.png")
+    }
     @Test fun homeDark() { seed(); shot("home-dark", null, "dark") }
     @Test fun song() { shot("song", "song/${seed()}") }
     @Test fun songDark() { shot("song-dark", "song/${seed()}", "dark") }

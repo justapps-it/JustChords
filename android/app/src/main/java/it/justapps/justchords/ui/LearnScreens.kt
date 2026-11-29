@@ -84,6 +84,23 @@ import it.justapps.justchords.core.PlanLabels
 import it.justapps.justchords.core.RenderOptions
 import it.justapps.justchords.core.SongPlan
 import it.justapps.justchords.data.LinkAudio
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.interaction.DragInteraction
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.shadow
+import androidx.compose.material.icons.rounded.Subtitles
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material3.IconButton
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.clickable
+import it.justapps.justchords.core.LyricSync
+import it.justapps.justchords.core.LyricTimes
+import it.justapps.justchords.core.ParsedSong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -528,9 +545,13 @@ fun SongLearnScreen(songId: String) {
     fun label(s: String) = Music.parseChord(s)?.let { Music.format(it, st.notation) } ?: s
     fun open(l: Lesson) = nav.navigate("lesson/${enc(l.id)}?song=${enc(songId)}")
     fun isDone(l: Lesson) = "song:$songId:${l.id}" in done
+    val parsed = remember(song.chordpro) { ChordPro.parse(song.chordpro) }
+    val list = rememberLazyListState()
+    val along = rememberPlayAlong(parsed, level, list)
 
     Page("${t("learn")}: ${song.title}") { pad ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Box(Modifier.fillMaxSize()) {
+        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             item { Muted("${levelName(level)} · ${t("learnSongLead")}", Modifier.padding(horizontal = 4.dp)) }
             if (plan.capo > 0) item {
                 JustCard(Modifier.fillMaxWidth(), padding = 16.dp) { Text("${t("putCapo")} ${plan.capo}", fontWeight = FontWeight.SemiBold, color = JustOrange) }
@@ -572,50 +593,146 @@ fun SongLearnScreen(songId: String) {
                 item { SectionHeader("${if (riffs.isEmpty()) 4 else 5} · ${t("stepPlay")}") }
                 item { LessonRow(l.chords.joinToString("  ") { label(it) }, Icons.Rounded.PlayArrow, isDone(l), t("lessonDone"), "${plan.tempo.first} → ${plan.tempo.second} BPM") { open(l) } }
             }
-            item { PlayAlong(song.title, song.artist, song.youtube, level) }
-            val parsed = ChordPro.parse(song.chordpro)
+            item(key = "playalong") { PlayAlong(along, song.title, song.artist, song.youtube) }
             item { Spacer(Modifier.height(4.dp)) }
-            sheetItems(parsed, RenderOptions(-plan.capo, st.notation, false, false), 1f, null)
+            sheetItems(parsed, RenderOptions(-plan.capo, st.notation, false, false), 1f, current = along.current, onChord = null)
         }
+        MiniPlayer(along, Modifier.align(Alignment.BottomEnd).padding(12.dp))
+      }
     }
 }
 
-/** The original video, slowed down first, then at full speed (played by the app, no embed). */
+/** The original video under the lessons: its player, and the lyric line being sung. */
+class PlayAlongState(val speeds: List<Float>, val list: LazyListState, val sheetKeys: List<String>) {
+    var id by mutableStateOf<String?>(null)
+    var yt by mutableStateOf<YtPlayer?>(null)
+    var times by mutableStateOf<LyricTimes?>(null)
+    var follow by mutableStateOf(true)
+    var current by mutableStateOf<String?>(null)
+    /** The big player has scrolled away: show the small one. */
+    val mini by derivedStateOf { yt != null && list.layoutInfo.visibleItemsInfo.none { it.key == "playalong" } }
+}
+
 @Composable
-private fun PlayAlong(title: String, artist: String, youtube: String?, level: Int) {
+private fun rememberPlayAlong(song: ParsedSong, level: Int, list: LazyListState): PlayAlongState {
+    val speeds = remember(level) { Learn.alongSpeeds(level) }
+    val s = remember(song) { PlayAlongState(speeds, list, sheetKeys(song)) }
+    val id = s.id
+    if (id != null) {
+        val yt = rememberYtPlayer(id, speeds, initialSpeed = 0, onEnded = { mp ->
+            // At the end: again, a bit faster.
+            s.yt?.let { if (it.speed < speeds.lastIndex) { it.speed++; mp.seekTo(0); mp.play() } }
+        })
+        s.yt = yt
+        // Times of the lyric lines: from the video's subtitles, else spread over the song.
+        LaunchedEffect(yt.media, yt.ready) {
+            val m = yt.media ?: return@LaunchedEffect
+            if (s.times?.fromSubtitles == true) return@LaunchedEffect
+            var best: LyricTimes? = null
+            val la = LinkAudio()
+            for (u in m.subtitles) {
+                val vtt = la.text(u) ?: continue
+                val r = LyricSync.align(song, LyricSync.parseVtt(vtt), yt.dur.toLong()) ?: continue
+                if (best == null || r.score > best.score) best = r
+                if (best.score > 0.6) break
+            }
+            s.times = best ?: if (yt.ready) LyricSync.spread(song, yt.dur.toLong()) else null
+        }
+        LaunchedEffect(yt) {
+            snapshotFlow { s.times?.lineAt(yt.pos.toLong()) }.collect { s.current = it }
+        }
+        // Scroll with the song, the line being sung a third down the screen.
+        LaunchedEffect(yt) {
+            snapshotFlow { s.current to s.follow }.collect { (k, follow) ->
+                if (k == null || !follow) return@collect
+                val i = s.sheetKeys.indexOf(k)
+                if (i < 0) return@collect
+                val info = list.layoutInfo
+                val idx = info.totalItemsCount - s.sheetKeys.size + i
+                val target = info.viewportSize.height * 0.3f
+                val vis = info.visibleItemsInfo.firstOrNull { it.index == idx }
+                runCatching {
+                    if (vis != null) list.animateScrollBy(vis.offset - target, tween(700))
+                    else { list.scrollToItem(idx); list.scrollBy(-target) }
+                }
+            }
+        }
+        // Scrolling by hand stops following, until it is switched back on.
+        LaunchedEffect(list) {
+            list.interactionSource.interactions.collect { if (it is DragInteraction.Start) s.follow = false }
+        }
+    } else s.yt = null
+    return s
+}
+
+@Composable
+private fun PlayAlong(s: PlayAlongState, title: String, artist: String, youtube: String?) {
     val t = rememberT()
     val a = app()
-    val speeds = remember(level) { Learn.alongSpeeds(level) }
-    var speed by remember { mutableIntStateOf(0) }
-    var id by remember { mutableStateOf(youtube) }
-    var started by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     JustCard(Modifier.fillMaxWidth()) {
         Text(t("playAlong"), style = MaterialTheme.typography.titleLarge)
         Muted(t("playAlongHint"), small = true)
         Spacer(Modifier.height(10.dp))
-        val v = id
-        if (started && v != null) {
-            NativeYouTube(v, speeds, initialSpeed = 0, speedIndex = speed, onEnded = { mp ->
-                // At the end: again, a bit faster.
-                if (speed < speeds.lastIndex) {
-                    speed++
-                    mp.seekTo(0)
-                    mp.play()
-                }
-            })
+        val yt = s.yt
+        if (yt != null) {
+            if (!s.mini) YtVideo(yt, Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium))
+            else Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium).background(Color.Black))
+            YtControls(yt)
+            FollowChip(s)
         } else {
             Button(
                 {
                     scope.launch {
-                        if (id == null) id = runCatching { a.account.api.videos("$title $artist".trim()).firstOrNull()?.id }.getOrNull()
-                        if (id == null) failed = true else started = true
+                        val id = youtube ?: runCatching { a.account.api.videos("$title $artist".trim()).firstOrNull()?.id }.getOrNull()
+                        if (id == null) failed = true else { s.follow = true; s.id = id }
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = JustOrange),
             ) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(t("learnStart")) }
             if (failed) Text(t("noVideo"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+@Composable
+private fun FollowChip(s: PlayAlongState) {
+    val t = rememberT()
+    val times = s.times ?: return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        FilterChip(s.follow, { s.follow = !s.follow }, { Text(t("followLyrics")) }, leadingIcon = { Icon(Icons.Rounded.Subtitles, null, Modifier.size(18.dp)) }, colors = chipColors())
+        Spacer(Modifier.width(8.dp))
+        Text(t(if (times.fromSubtitles) "syncSubs" else "syncEstimate"), color = just.muted, fontSize = 12.sp)
+    }
+}
+
+/** The video, small, in a corner while the sheet scrolls (it stays visible and keeps playing). */
+@Composable
+private fun MiniPlayer(s: PlayAlongState, modifier: Modifier) {
+    val yt = s.yt ?: return
+    if (!s.mini) return
+    val scope = rememberCoroutineScope()
+    val shape = MaterialTheme.shapes.medium
+    Column(modifier.width(200.dp).shadow(10.dp, shape).clip(shape).background(just.card)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
+            YtVideo(yt, Modifier.fillMaxSize())
+            // Tap the picture: back to the big player.
+            Box(Modifier.matchParentSize().clickable { scope.launch { s.list.animateScrollToItem(s.list.layoutInfo.totalItemsCount - s.sheetKeys.size - 2) } })
+        }
+        Box(Modifier.fillMaxWidth().height(3.dp).background(just.line)) {
+            Box(Modifier.fillMaxWidth((yt.pos / yt.dur).coerceIn(0f, 1f)).height(3.dp).background(JustOrange))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton({ if (yt.player.isPlaying) yt.player.pause() else yt.player.play() }, Modifier.weight(1f)) {
+                Icon(if (yt.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = JustOrange)
+            }
+            if (s.times != null) IconButton({ s.follow = !s.follow }, Modifier.weight(1f)) {
+                Icon(Icons.Rounded.Subtitles, null, tint = if (s.follow) JustOrange else just.muted)
+            }
+            IconButton({ s.id = null; s.times = null; s.current = null }, Modifier.weight(1f)) {
+                Icon(Icons.Rounded.Close, null, tint = just.muted)
+            }
         }
     }
 }

@@ -29,5 +29,6 @@ class ChordsApp : Application() {
         account.init()
         // "Impara" courses (assets/courses.json, the same file as the website).
         runCatching { it.justapps.justchords.core.Learn.load(assets.open("courses.json").bufferedReader().readText()) }
+        runCatching { it.justapps.justchords.core.Themes.load(assets.open("themes.json").bufferedReader().readText()) }
     }
 }
