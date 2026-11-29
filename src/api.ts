@@ -75,6 +75,33 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   return data;
 }
 
+/** Answers kept on the device, so repeated searches do not call the Worker again. */
+const CACHE = 'justchords-cache:';
+async function cached<T>(key: string, ttlMs: number, load: () => Promise<T>, keep: (v: T) => boolean = () => true): Promise<T> {
+  try {
+    const hit = JSON.parse(localStorage.getItem(CACHE + key) ?? 'null') as { t: number; v: T } | null;
+    if (hit && Date.now() - hit.t < ttlMs) return hit.v;
+  } catch {
+    /* blocked or corrupt */
+  }
+  const v = await load();
+  if (keep(v)) {
+    try {
+      localStorage.setItem(CACHE + key, JSON.stringify({ t: Date.now(), v }));
+    } catch {
+      // Full: drop the old answers and try once more.
+      try {
+        Object.keys(localStorage).filter((k) => k.startsWith(CACHE)).forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(CACHE + key, JSON.stringify({ t: Date.now(), v }));
+      } catch {
+        /* give up */
+      }
+    }
+  }
+  return v;
+}
+const HOUR = 3600e3;
+
 // ------------------------------------------------------------------ chords
 
 /** From the phone first (Android app), then through the Worker. */
@@ -88,7 +115,9 @@ async function phoneFetch(url: string): Promise<string | null> {
   }
 }
 
-export async function searchChords(q: string): Promise<{ results: SearchResult[]; errors: Record<string, unknown> }> {
+export const searchChords = (q: string) => cached(`s:${q.trim().toLowerCase()}`, 12 * HOUR, () => searchNow(q), (r) => r.results.length > 0);
+
+async function searchNow(q: string): Promise<{ results: SearchResult[]; errors: Record<string, unknown> }> {
   const viaWorker = api<{ results: SearchResult[]; errors: Record<string, unknown> }>(`/api/search?q=${encodeURIComponent(q)}`).catch(() => ({ results: [] as SearchResult[], errors: { all: 'offline' } }));
   const html = await phoneFetch(searchUrl('ug', q));
   const phoneUg = html ? relevant(parseUgSearch(html), q) : [];
@@ -102,10 +131,10 @@ export async function fetchSong(url: string): Promise<FetchedSong> {
   const html = await phoneFetch(url);
   const local = html ? parseSong(html, url) : null;
   if (local) return local;
-  return (await api<{ song: FetchedSong }>(`/api/song?url=${encodeURIComponent(url)}`)).song;
+  return cached(`song:${url}`, 7 * 24 * HOUR, async () => (await api<{ song: FetchedSong }>(`/api/song?url=${encodeURIComponent(url)}`)).song);
 }
 
-export const resolveLink = (url: string) => api<LinkInfo>(`/api/link?url=${encodeURIComponent(url)}`);
+export const resolveLink = (url: string) => cached(`l:${url}`, 7 * 24 * HOUR, () => api<LinkInfo>(`/api/link?url=${encodeURIComponent(url)}`));
 /** A ≤ 35 s WAV clip → words with times (Whisper on the server; the audio is not kept). */
 export async function transcribe(wav: Uint8Array, offset: number): Promise<{ w: string; s: number; e: number }[]> {
   const r = await fetch(`${BASE}/api/transcribe?offset=${offset.toFixed(2)}`, { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: new Blob([wav as BlobPart], { type: 'audio/wav' }) });
@@ -113,7 +142,8 @@ export async function transcribe(wav: Uint8Array, offset: number): Promise<{ w: 
   if (!r.ok) throw new ApiError(r.status, data.error ?? `HTTP ${r.status}`);
   return data.words ?? [];
 }
-export const findVideos = (q: string) => api<{ items: { id: string; title: string; channel: string }[] }>(`/api/yt?q=${encodeURIComponent(q)}`);
+export const findVideos = (q: string) =>
+  cached(`yt:${q.trim().toLowerCase()}`, 7 * 24 * HOUR, () => api<{ items: { id: string; title: string; channel: string }[] }>(`/api/yt?q=${encodeURIComponent(q)}`), (r) => r.items.length > 0);
 
 // ------------------------------------------------------------------ account
 
@@ -137,5 +167,8 @@ export const deleteAccountApi = () => api<{ deleted: boolean }>('/api/account', 
 export const me = () => api<{ user: User; profile: Profile | null }>('/api/me');
 export const putProfile = (p: Profile) => api<{ profile: Profile }>('/api/profile', { method: 'PUT', body: JSON.stringify(p) });
 export const syncLibrary = (lib: Library) => api<Library>('/api/sync', { method: 'POST', body: JSON.stringify(lib) });
+// The server picks a new set once a day: ask at most once a day per profile and level.
 export const recommendations = (profile: Profile, level: Level, known: string[]) =>
+  cached(`r:${Math.floor(Date.now() / 864e5)}:${level}:${JSON.stringify(profile)}`, 24 * HOUR, () => recommendationsNow(profile, level, known), (r) => r.recs.length > 0);
+const recommendationsNow = (profile: Profile, level: Level, known: string[]) =>
   api<{ recs: Rec[]; genres: { id: string; it: string; en: string }[] }>('/api/recs', { method: 'POST', body: JSON.stringify({ profile, level, known }) });
