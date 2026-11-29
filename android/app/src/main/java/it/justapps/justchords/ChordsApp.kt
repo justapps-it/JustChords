@@ -25,7 +25,7 @@ class ChordsApp : Application() {
         val prefs = getSharedPreferences("justchords", Context.MODE_PRIVATE)
         library = Library(File(filesDir, "library.json")).apply { load() }
         settings = SettingsStore(prefs)
-        account = Account(prefs, library, scope)
+        account = Account(prefs, library, scope, cache = getSharedPreferences("justchords-cache", Context.MODE_PRIVATE))
         account.init()
         // "Impara" courses (assets/courses.json, the same file as the website).
         runCatching { it.justapps.justchords.core.Learn.load(assets.open("courses.json").bufferedReader().readText()) }

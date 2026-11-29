@@ -195,6 +195,10 @@ Because maybe
         )!!
         assertEquals("Albachiara", aes.title)
         assertTrue(ChordPro.importText(aes.text, ChordPro.Hint(aes.title, aes.artist)).contains("[C]Respiri"))
+        val api = Sources.parseAesApi("""[{"id":1,"title":"Albachiara &#8211; Vasco Rossi","url":"https://www.accordiespartiti.it/accordi/italiani/vasco-rossi/albachiara/"},{"id":2,"title":"Vasco","url":"https://www.accordiespartiti.it/category/vasco/"}]""")
+        assertEquals(1, api.size)
+        assertEquals("Albachiara" to "Vasco Rossi", api[0].title to api[0].artist)
+        assertTrue(Sources.aesApiSearchUrl("la cura").contains("search=la%20cura"))
         assertEquals("Vasco Rossi", Sources.aesArtist("rossi-vasco"))
         assertEquals("Modena City Ramblers", Sources.aesArtist("modena-city-ramblers"))
         assertEquals("dQw4w9WgXcQ", Sources.youtubeId("https://youtu.be/dQw4w9WgXcQ?t=3"))

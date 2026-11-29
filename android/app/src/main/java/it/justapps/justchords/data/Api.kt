@@ -55,6 +55,9 @@ class Api(
     private val base: String = "https://chords.justapps.it",
     private val token: () -> String? = { null },
     private val userAgent: String = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Mobile Safari/537.36",
+    /** Answers kept on the phone, so the same question does not reach the Worker twice. */
+    private val cache: android.content.SharedPreferences? = null,
+    private val now: () -> Long = System::currentTimeMillis,
 ) {
     companion object {
         /** Version of terms and privacy policy the user accepts at sign-in. */
@@ -62,6 +65,9 @@ class Api(
         private val FETCH_HOSTS = setOf("www.ultimate-guitar.com", "tabs.ultimate-guitar.com", "ultimate-guitar.com", "www.accordiespartiti.it", "accordiespartiti.it")
 
         fun fetchAllowed(url: String) = runCatching { URI(url) }.getOrNull()?.let { it.scheme == "https" && it.host?.lowercase() in FETCH_HOSTS } == true
+
+        private const val HOUR = 3_600_000L
+        private const val DAY = 24 * HOUR
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
@@ -100,6 +106,19 @@ class Api(
         }
     }
 
+    private suspend fun cachedCall(key: String, ttlMs: Long, path: String, method: String = "GET", body: JSONObject? = null, keep: (JSONObject) -> Boolean = { true }): JSONObject {
+        cache?.getString(key, null)?.let { raw ->
+            runCatching { JSONObject(raw) }.getOrNull()?.takeIf { now() - it.optLong("t") < ttlMs }?.optJSONObject("v")?.let { return it }
+        }
+        val v = call(path, method, body)
+        if (keep(v)) cache?.let { c ->
+            // Keep the store small: drop everything when it grows past a few hundred answers.
+            if (c.all.size > 400) c.edit().clear().apply()
+            c.edit().putString(key, JSONObject().put("t", now()).put("v", v).toString()).apply()
+        }
+        return v
+    }
+
     /** Downloads a chords page from the phone (only the two song sites). */
     suspend fun phoneFetch(start: String): String? = withContext(Dispatchers.IO) {
         var url = start
@@ -136,23 +155,21 @@ class Api(
         if (o.has("level")) o.optInt("level") else null, o.optString("key").ifEmpty { null },
     )
 
+    /** Both song sites straight from the phone; the Worker only when the phone finds nothing. */
     suspend fun search(q: String): List<SearchResult> = coroutineScope {
-        val viaWorker = async {
-            runCatching {
-                val a = call("/api/search?q=${enc(q)}").optJSONArray("results") ?: JSONArray()
-                (0 until a.length()).map { result(a.getJSONObject(it)) }
-            }
-        }
-        val phoneUg = phoneFetch(Sources.searchUrl("ug", q))?.let { Sources.relevant(Sources.parseUgSearch(it), q) } ?: emptyList()
-        val w = viaWorker.await()
-        if (phoneUg.isEmpty()) return@coroutineScope w.getOrThrow()
-        Sources.onePerSong(phoneUg + (w.getOrNull() ?: emptyList()).filter { it.source != "ug" })
+        val ug = async { phoneFetch(Sources.searchUrl("ug", q))?.let { Sources.relevant(Sources.parseUgSearch(it), q) } ?: emptyList() }
+        val aes = async { phoneFetch(Sources.aesApiSearchUrl(q))?.let { Sources.relevant(Sources.parseAesApi(it), q) } ?: emptyList() }
+        val phone = ug.await() + aes.await()
+        if (phone.isNotEmpty()) return@coroutineScope Sources.onePerSong(phone)
+        val o = cachedCall("s:${q.trim().lowercase()}", 12 * HOUR, "/api/search?q=${enc(q)}") { (it.optJSONArray("results")?.length() ?: 0) > 0 }
+        val a = o.optJSONArray("results") ?: JSONArray()
+        (0 until a.length()).map { result(a.getJSONObject(it)) }
     }
 
     suspend fun song(url: String): FetchedSong {
         if (Sources.sourceOf(url) == null) throw ApiError(400, "unsupported site")
         phoneFetch(url)?.let { Sources.parseSong(it, url) }?.let { return it }
-        val s = call("/api/song?url=${enc(url)}").getJSONObject("song")
+        val s = cachedCall("song:$url", 7 * DAY, "/api/song?url=${enc(url)}").getJSONObject("song")
         return FetchedSong(
             s.optString("source"), s.optString("url", url), s.optString("title"), s.optString("artist"), s.optString("text"),
             s.optString("key").ifEmpty { null }, if (s.has("capo")) s.optInt("capo") else null, if (s.has("level")) s.optInt("level") else null,
@@ -160,7 +177,7 @@ class Api(
     }
 
     suspend fun link(url: String): LinkInfo {
-        val o = call("/api/link?url=${enc(url)}")
+        val o = cachedCall("l:$url", 7 * DAY, "/api/link?url=${enc(url)}")
         return LinkInfo(
             o.optString("kind"), o.optString("url", url), o.optString("title").ifEmpty { null }, o.optString("artist").ifEmpty { null },
             o.optString("youtubeId").ifEmpty { null }, o.optString("videoId").ifEmpty { null },
@@ -189,7 +206,7 @@ class Api(
     }
 
     suspend fun videos(q: String): List<Video> {
-        val a = call("/api/yt?q=${enc(q)}").optJSONArray("items") ?: JSONArray()
+        val a = cachedCall("yt:${q.trim().lowercase()}", 7 * DAY, "/api/yt?q=${enc(q)}") { (it.optJSONArray("items")?.length() ?: 0) > 0 }.optJSONArray("items") ?: JSONArray()
         return (0 until a.length()).map { a.getJSONObject(it).let { v -> Video(v.optString("id"), v.optString("title"), v.optString("channel")) } }
     }
 
@@ -234,7 +251,11 @@ class Api(
     suspend fun deleteAccount() = call("/api/account", "DELETE")
 
     suspend fun recommendations(p: Profile, level: Int, known: List<String>): Pair<List<Rec>, List<GenreName>> {
-        val o = call("/api/recs", "POST", JSONObject().put("profile", p.toJson()).put("level", level).put("known", JSONArray(known.take(5000))))
+        // The server picks a new set once a day: ask at most once a day per profile and level.
+        val o = cachedCall(
+            "r:${now() / DAY}:$level:${p.toJson()}", DAY, "/api/recs", "POST",
+            JSONObject().put("profile", p.toJson()).put("level", level).put("known", JSONArray(known.take(5000))),
+        ) { (it.optJSONArray("recs")?.length() ?: 0) > 0 }
         val recs = o.optJSONArray("recs") ?: JSONArray()
         val genres = o.optJSONArray("genres") ?: JSONArray()
         return (0 until recs.length()).map { i ->
