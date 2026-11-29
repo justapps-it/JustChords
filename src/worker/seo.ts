@@ -518,7 +518,11 @@ export function songPage(p: SongPage, lang: Lang): string {
   const other: Lang = T ? 'en' : 'it';
   const path = songPath(lang, p.a, p.t);
   const chords = [...new Map(p.sections.flatMap((s) => s.c).map((x) => [x, parseChord(x)!] as const).filter(([, c]) => c)).values()];
-  const key = p.key ? parseKey(p.key) : null;
+  // The key of the chords as written; with a capo the song sounds higher.
+  const written = detectKey(p.sections.flatMap((s) => s.c).map((x) => parseChord(x)).filter(Boolean) as Chord[]);
+  const given = p.key ? parseKey(p.key) : null;
+  const key = given ? { tonic: (given.tonic - p.capo + 12) % 12, minor: given.minor } : written;
+  const sounding = p.capo && key ? { tonic: (key.tonic + p.capo) % 12, minor: key.minor } : null;
   const f = key ? prefersFlats(key) : false;
   const show = (c: Chord) => formatChord(c, lang, f || flats(c));
   const keyName = key ? formatKey(key, lang) : null;
@@ -538,14 +542,14 @@ export function songPage(p: SongPage, lang: Lang): string {
   const tips: string[] = [];
   if (p.best && p.best !== p.capo)
     tips.push(T ? `Con il <b>capotasto al ${p.best}° tasto</b> suoni tutto con forme facili: ${shapes.map((c) => chordLink(c, lang, formatChord(c, lang))).join(' ')}.` : `With a <b>capo on fret ${p.best}</b> you play everything with easy shapes: ${shapes.map((c) => chordLink(c, lang, formatChord(c, lang))).join(' ')}.`);
-  if (p.capo) tips.push(T ? `La versione originale usa il capotasto al ${p.capo}° tasto.` : `The original arrangement uses a capo on fret ${p.capo}.`);
+  if (p.capo) tips.push(T ? `La versione originale usa il capotasto al ${p.capo}° tasto${sounding ? `: con queste forme suona in ${esc(formatKey(sounding, lang))}` : ''}. Senza capotasto suona ${p.capo} ${p.capo > 1 ? 'semitoni' : 'semitono'} più in basso.` : `The original arrangement uses a capo on fret ${p.capo}${sounding ? `: with these shapes it sounds in ${esc(formatKey(sounding, lang))}` : ''}. Without a capo it is ${p.capo} semitone${p.capo > 1 ? 's' : ''} lower.`);
   if (hard.length) tips.push(T ? `Gli accordi più difficili sono ${hard.map((c) => chordLink(c, lang, show(c))).join(', ')}: esercita prima il cambio verso questi.` : `The hardest chords are ${hard.map((c) => chordLink(c, lang, show(c))).join(', ')}: practise the change into them first.`);
   if (hasSimple) tips.push(T ? `Versione facile: ${simple.map((c) => chordLink(c, lang, show(c))).join(' ')}.` : `Easy version: ${simple.map((c) => chordLink(c, lang, show(c))).join(' ')}.`);
   const title = T ? `${p.t} accordi – ${p.a}` : `${p.t} chords – ${p.a}`;
   const body = `
 <h1>${esc(p.t)} <span style="color:var(--muted)">${T ? 'accordi' : 'chords'}</span></h1>
 <p class="lead">${esc(p.a)} · ${T ? 'accordi per chitarra, ukulele e pianoforte' : 'chords for guitar, ukulele and piano'}</p>
-<ul class="facts">${keyName ? `<li><b>${T ? 'Tonalità' : 'Key'}</b>${esc(keyName)}</li>` : ''}<li><b>${T ? 'Capotasto consigliato' : 'Suggested capo'}</b>${p.best ? (T ? `${p.best}° tasto` : `fret ${p.best}`) : T ? 'nessuno' : 'none'}</li><li><b>${T ? 'Difficoltà' : 'Difficulty'}</b>${LEVEL[lang][p.level]}</li><li><b>${T ? 'Accordi' : 'Chords'}</b>${chords.length}</li></ul>
+<ul class="facts">${keyName ? `<li><b>${T ? 'Tonalità' : 'Key'}</b>${esc(keyName)}${sounding ? `<small> (${T ? 'suona in' : 'sounds in'} ${esc(formatKey(sounding, lang))})</small>` : ''}</li>` : ''}<li><b>${T ? 'Capotasto consigliato' : 'Suggested capo'}</b>${p.best ? (T ? `${p.best}° tasto` : `fret ${p.best}`) : T ? 'nessuno' : 'none'}</li><li><b>${T ? 'Difficoltà' : 'Difficulty'}</b>${LEVEL[lang][p.level]}</li><li><b>${T ? 'Accordi' : 'Chords'}</b>${chords.length}</li></ul>
 <div class="cta"><a class="btn" href="${share}">${T ? 'Apri testo e accordi' : 'Open lyrics and chords'}</a><a class="btn ghost" href="${share}">${T ? 'Impara la canzone' : 'Learn the song'}</a></div>
 <h2>${T ? `Gli accordi di ${esc(p.t)}` : `${esc(p.t)} chords`}</h2>
 <div class="cards">${chords.map((c) => chordCard(c, lang)).join('')}</div>
