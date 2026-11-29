@@ -16,10 +16,9 @@ import { DEEZER_GENRES, parseSpotifyPlaylist, playlistArtists, playlistRef, aesA
 import { CURATED, GENRES, emptyProfile, plan, rank, type Candidate, type Profile } from '../lib/recs';
 import { mergeLibrary, type Library } from '../lib/sync';
 import type { Level } from '../lib/difficulty';
+import { homeContent, isSeoPrefix, page, popularSongs, saveSongPage, seoRoute, type SeoKV } from './seo';
 
-interface KV {
-  get(key: string, type: 'json'): Promise<any>;
-  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
+interface KV extends SeoKV {
   delete(key: string): Promise<void>;
 }
 interface Env {
@@ -48,7 +47,7 @@ class HttpError extends Error {
 export default {
   async fetch(req: Request, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(req.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!url.pathname.startsWith('/api/')) return site(req, url, env, ctx);
     const origin = req.headers.get('origin') ?? '';
     const cors: Record<string, string> = ORIGINS.includes(origin)
       ? { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS', 'access-control-max-age': '86400', vary: 'origin' }
@@ -61,7 +60,7 @@ export default {
       // Public, cacheable GET endpoints.
       const cacheable: Record<string, (p: URLSearchParams) => Promise<{ data: unknown; ttl: number }>> = {
         '/api/search': (p) => search(p.get('q') ?? ''),
-        '/api/song': (p) => song(p.get('url') ?? ''),
+        '/api/song': (p) => song(p.get('url') ?? '', env, ctx),
         '/api/link': (p) => link(p.get('url') ?? ''),
         '/api/yt': (p) => yt(p.get('q') ?? '', env),
         '/api/playlist': (p) => playlist(p.get('url') ?? '', env),
@@ -151,6 +150,40 @@ async function get(url: string, accept = 'text/html'): Promise<Response> {
   return fetch(url, { headers: { 'user-agent': UA, accept, 'accept-language': 'it,en;q=0.8' }, redirect: 'follow' });
 }
 
+/** Pages: SEO pages rendered here, the app shell (with crawlable content on "/") for the rest. */
+async function site(req: Request, url: URL, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
+  const p = url.pathname;
+  if ((req.method === 'GET' || req.method === 'HEAD') && (p === '/' || isSeoPrefix(p))) {
+    const key = new Request(`${url.origin}${p}?seo=${CACHE_V}`);
+    const hit = await edge.match(key);
+    if (hit) return hit;
+    let res: Response | null;
+    if (p === '/') {
+      const shell = await env.ASSETS.fetch(req);
+      if (!shell.ok || !(shell.headers.get('content-type') ?? '').includes('html')) return shell;
+      const text = (await shell.text()).replace('<div id="root"></div>', `<div id="root">${homeContent(await popularSongs(env.USERS))}</div>`);
+      res = new Response(text, { headers: { ...Object.fromEntries(shell.headers), 'cache-control': 'public, max-age=0, must-revalidate' } });
+      ctx.waitUntil(edge.put(key, new Response(text, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } })));
+      return res;
+    }
+    res = await seoRoute(url, env.USERS);
+    if (!res) {
+      const T = !p.startsWith('/en');
+      return new Response(page({ lang: T ? 'it' : 'en', path: p, title: T ? 'Pagina non trovata | Just Chords' : 'Page not found | Just Chords', desc: '', body: `<h1>${T ? 'Pagina non trovata' : 'Page not found'}</h1><p><a href="${T ? '/accordi' : '/en/chords'}">${T ? 'Cerca gli accordi di una canzone' : 'Find song chords'}</a></p>` }).replace('<head>', '<head>\n<meta name="robots" content="noindex">'), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
+    if (res.status === 200) ctx.waitUntil(edge.put(key, res.clone()));
+    return res;
+  }
+  const res = await env.ASSETS.fetch(req);
+  // App routes other than the home are the same empty shell: keep them out of the index.
+  if ((res.headers.get('content-type') ?? '').includes('text/html') && !['/privacy', '/terms', '/delete-account'].includes(p)) {
+    const h = new Headers(res.headers);
+    h.set('x-robots-tag', 'noindex');
+    return new Response(res.body, { status: res.status, headers: h });
+  }
+  return res;
+}
+
 async function search(q: string) {
   q = q.trim().slice(0, 120);
   if (q.length < 2) throw new HttpError(400, 'query too short');
@@ -172,12 +205,14 @@ async function search(q: string) {
   return { data: { results: onePerSong([...a, ...b]), errors }, ttl: a.length + b.length ? 6 * 3600 : 300 };
 }
 
-async function song(url: string) {
+async function song(url: string, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
   if (!sourceOf(url)) throw new HttpError(400, 'unsupported site');
   const r = await get(url);
   if (!r.ok) throw new HttpError(502, `source answered ${r.status}`);
   const s = parseSong(await r.text(), r.url || url);
   if (!s) throw new HttpError(422, 'no chords found on the page');
+  // The song's public page (harmony only, no lyrics) for search engines.
+  ctx.waitUntil(saveSongPage(env.USERS, s).catch(() => {}));
   return { data: { song: s }, ttl: 86400 };
 }
 
