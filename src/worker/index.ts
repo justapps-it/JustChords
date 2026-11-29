@@ -16,9 +16,15 @@ import { DEEZER_GENRES, parseSpotifyPlaylist, playlistArtists, playlistRef, aesA
 import { CURATED, GENRES, emptyProfile, plan, rank, type Candidate, type Profile } from '../lib/recs';
 import { mergeLibrary, type Library } from '../lib/sync';
 import type { Level } from '../lib/difficulty';
-import { homeContent, isSeoPrefix, page, popularSongs, saveSongPage, seoRoute, type SeoKV } from './seo';
+import { homeContent, isSeoPrefix, page, popularSongs, seoRoute, type SongStore } from './seo';
+import songPages from '../../data/song-pages.json';
 
-interface KV extends SeoKV {
+const STORE = songPages as unknown as SongStore;
+
+/** KV keeps only accounts (profile, library, email logins). Free plan: 1000 writes a day. */
+interface KV {
+  get(key: string, type: 'json'): Promise<any>;
+  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
   delete(key: string): Promise<void>;
 }
 interface Env {
@@ -32,7 +38,7 @@ interface Env {
 
 const UA = 'Mozilla/5.0 (compatible; JustChords/1.1; +https://chords.justapps.it)';
 const ORIGINS = ['https://chords.justapps.it', 'https://appassets.androidplatform.net', 'http://localhost:5173', 'http://localhost:4173'];
-const CACHE_V = '8';
+const CACHE_V = '9';
 const edge = (caches as unknown as { default: Cache }).default;
 
 class HttpError extends Error {
@@ -60,7 +66,7 @@ export default {
       // Public, cacheable GET endpoints.
       const cacheable: Record<string, (p: URLSearchParams) => Promise<{ data: unknown; ttl: number }>> = {
         '/api/search': (p) => search(p.get('q') ?? ''),
-        '/api/song': (p) => song(p.get('url') ?? '', env, ctx),
+        '/api/song': (p) => song(p.get('url') ?? ''),
         '/api/link': (p) => link(p.get('url') ?? ''),
         '/api/yt': (p) => yt(p.get('q') ?? '', env),
         '/api/playlist': (p) => playlist(p.get('url') ?? '', env),
@@ -84,7 +90,7 @@ export default {
         return json(await startSession(user, consent!, env));
       }
       if (url.pathname === '/api/auth/register' && req.method === 'POST') {
-        await limit(req, env, 'reg', 10);
+        await limit(req, 'reg', 10);
         const b = (await req.json()) as { email?: string; password?: string; name?: string; consent?: Consent };
         checkConsent(b.consent);
         const email = normEmail(b.email);
@@ -98,7 +104,7 @@ export default {
         return json(await startSession({ sub, email, name }, b.consent!, env));
       }
       if (url.pathname === '/api/auth/login' && req.method === 'POST') {
-        await limit(req, env, 'login', 20);
+        await limit(req, 'login', 20);
         const b = (await req.json()) as { email?: string; password?: string };
         const email = normEmail(b.email);
         const rec = (await env.USERS.get(`e:${email}`, 'json')) as { sub: string; salt: string; hash: string; iter?: number } | null;
@@ -161,12 +167,12 @@ async function site(req: Request, url: URL, env: Env, ctx: { waitUntil(p: Promis
     if (p === '/') {
       const shell = await env.ASSETS.fetch(req);
       if (!shell.ok || !(shell.headers.get('content-type') ?? '').includes('html')) return shell;
-      const text = (await shell.text()).replace('<div id="root"></div>', `<div id="root">${homeContent(await popularSongs(env.USERS))}</div>`);
+      const text = (await shell.text()).replace('<div id="root"></div>', `<div id="root">${homeContent(popularSongs(STORE))}</div>`);
       res = new Response(text, { headers: { ...Object.fromEntries(shell.headers), 'cache-control': 'public, max-age=0, must-revalidate' } });
       ctx.waitUntil(edge.put(key, new Response(text, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=600' } })));
       return res;
     }
-    res = await seoRoute(url, env.USERS);
+    res = seoRoute(url, STORE);
     if (!res) {
       const T = !p.startsWith('/en');
       return new Response(page({ lang: T ? 'it' : 'en', path: p, title: T ? 'Pagina non trovata | Just Chords' : 'Page not found | Just Chords', desc: '', body: `<h1>${T ? 'Pagina non trovata' : 'Page not found'}</h1><p><a href="${T ? '/accordi' : '/en/chords'}">${T ? 'Cerca gli accordi di una canzone' : 'Find song chords'}</a></p>` }).replace('<head>', '<head>\n<meta name="robots" content="noindex">'), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
@@ -205,14 +211,12 @@ async function search(q: string) {
   return { data: { results: onePerSong([...a, ...b]), errors }, ttl: a.length + b.length ? 6 * 3600 : 300 };
 }
 
-async function song(url: string, env: Env, ctx: { waitUntil(p: Promise<unknown>): void }) {
+async function song(url: string) {
   if (!sourceOf(url)) throw new HttpError(400, 'unsupported site');
   const r = await get(url);
   if (!r.ok) throw new HttpError(502, `source answered ${r.status}`);
   const s = parseSong(await r.text(), r.url || url);
   if (!s) throw new HttpError(422, 'no chords found on the page');
-  // The song's public page (harmony only, no lyrics) for search engines.
-  ctx.waitUntil(saveSongPage(env.USERS, s).catch(() => {}));
   return { data: { song: s }, ttl: 86400 };
 }
 
@@ -311,10 +315,9 @@ async function transcribe(req: Request, url: URL, env: Env) {
   // Rough daily limit per IP, so the endpoint is not a free transcription service.
   const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
   const key = `tr:${ip}:${new Date().toISOString().slice(0, 10)}`;
-  const used = Number((await env.USERS.get(key, 'json')) ?? 0);
+  const used = await counter(key);
   if (used + secs > DAILY_SECONDS) throw new HttpError(429, 'daily limit');
-  // A failed write (e.g. the daily KV write quota) must not block the feature.
-  await env.USERS.put(key, JSON.stringify(Math.ceil(used + secs))).catch(() => {});
+  await setCounter(key, Math.ceil(used + secs), 86400);
   const lang = (url.searchParams.get('lang') ?? '').match(/^[a-z]{2}$/)?.[0];
   const offset = Math.max(0, Math.min(3600, Number(url.searchParams.get('offset')) || 0));
   // The audio is only passed to the model, never stored.
@@ -556,12 +559,23 @@ function timingSafeEqual(a: string, b: string) {
 }
 
 /** At most n attempts per IP per hour. */
-async function limit(req: Request, env: Env, what: string, n: number) {
+async function limit(req: Request, what: string, n: number) {
   const ip = req.headers.get('cf-connecting-ip') ?? 'unknown';
   const key = `rl:${what}:${ip}:${new Date().toISOString().slice(0, 13)}`;
-  const count = ((await env.USERS.get(key, 'json')) as number | null) ?? 0;
+  const count = await counter(key);
   if (count >= n) throw new HttpError(429, 'too many attempts, try again later');
-  await env.USERS.put(key, JSON.stringify(count + 1), { expirationTtl: 3700 }).catch(() => {});
+  await setCounter(key, count + 1, 3700);
+}
+
+// Abuse counters live in the edge cache (per data centre, free), not in KV:
+// they are rough limits and must not spend the daily KV write quota.
+const counterKey = (k: string) => new Request(`https://counters.chords.justapps.it/${encodeURIComponent(k)}`);
+async function counter(k: string): Promise<number> {
+  const r = await edge.match(counterKey(k)).catch(() => undefined);
+  return r ? Number(await r.text()) || 0 : 0;
+}
+async function setCounter(k: string, n: number, ttl: number) {
+  await edge.put(counterKey(k), new Response(String(n), { headers: { 'cache-control': `public, max-age=${ttl}` } })).catch(() => {});
 }
 
 // ------------------------------------------------------------------ playlists

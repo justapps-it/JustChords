@@ -16,10 +16,21 @@ import type { FetchedSong } from '../lib/sources';
 export type Lang = 'it' | 'en';
 export const ORIGIN = 'https://chords.justapps.it';
 
-export interface SeoKV {
-  get(key: string, type: 'json'): Promise<any>;
-  put(key: string, value: string, opts?: { expirationTtl?: number }): Promise<void>;
-  list(opts: { prefix: string; cursor?: string; limit?: number }): Promise<{ keys: { name: string }[]; list_complete: boolean; cursor?: string }>;
+/** Song pages by "artist-slug/title-slug". Bundled with the worker (data/song-pages.json), so serving them costs no storage operations. */
+export type SongStore = Record<string, SongPage>;
+export type Artist = { a: string; songs: [string, string][] };
+
+/** Artists and their songs, sorted by title. */
+export function artistsOf(store: SongStore): Map<string, Artist> {
+  const out = new Map<string, Artist>();
+  for (const [k, s] of Object.entries(store)) {
+    const [slug, song] = k.split('/');
+    const a = out.get(slug) ?? { a: s.a, songs: [] };
+    a.songs.push([song, s.t]);
+    out.set(slug, a);
+  }
+  for (const a of out.values()) a.songs.sort((x, y) => x[1].localeCompare(y[1]));
+  return out;
 }
 
 // ------------------------------------------------------------------ names
@@ -446,25 +457,19 @@ export function songSummary(s: FetchedSong, now = Date.now()): SongPage | null {
 
 export const songPath = (lang: Lang, artist: string, title: string) => `${SONGS[lang]}/${slugify(artist) || 'artista'}/${slugify(title) || 'canzone'}`;
 
-/** Called when the app opens a song: keeps (or refreshes) its public harmony page. */
-export async function saveSongPage(kv: SeoKV, s: FetchedSong): Promise<void> {
+/** Adds (or refreshes) a song's harmony page in the store; false when nothing changed. Used by scripts/song-pages.mjs. */
+export function addSongPage(store: SongStore, s: FetchedSong): boolean {
   const p = songSummary(s);
-  if (!p) return;
+  if (!p) return false;
   const as = slugify(p.a);
   const ts = slugify(p.t);
-  if (!as || !ts) return;
-  const k = `s:${as}/${ts}`;
-  const old = (await kv.get(k, 'json')) as SongPage | null;
-  // Keep the first version, unless it is old or poorer than this one.
-  if (old && Date.now() - old.at < 30 * 86400e3 && old.sections.length >= p.sections.length) return;
-  await kv.put(k, JSON.stringify(p));
-  const ak = `a:${as}`;
-  const artist = ((await kv.get(ak, 'json')) as { a: string; songs: [string, string][] } | null) ?? { a: p.a, songs: [] };
-  if (!artist.songs.some(([slug]) => slug === ts)) {
-    artist.songs.push([ts, p.t]);
-    artist.songs.sort((x, y) => x[1].localeCompare(y[1]));
-    await kv.put(ak, JSON.stringify(artist));
-  }
+  if (!as || !ts) return false;
+  const k = `${as}/${ts}`;
+  const old = store[k];
+  // Keep the first version, unless it is poorer than this one.
+  if (old && old.sections.length >= p.sections.length) return false;
+  store[k] = p;
+  return true;
 }
 
 /** "A B C A B C A B" → "A B C ×3"-style rows, so long sections stay readable. */
@@ -588,17 +593,6 @@ export function artistPage(slug: string, a: { a: string; songs: [string, string]
     crumbs: [['/', 'Just Chords'], [SONGS[lang], T ? 'Accordi canzoni' : 'Song chords'], [path, a.a]],
     body,
   });
-}
-
-export async function listKeys(kv: SeoKV, prefix: string, max = 20000): Promise<string[]> {
-  const out: string[] = [];
-  let cursor: string | undefined;
-  do {
-    const r = await kv.list({ prefix, cursor, limit: 1000 });
-    out.push(...r.keys.map((k) => k.name.slice(prefix.length)));
-    cursor = r.list_complete ? undefined : r.cursor;
-  } while (cursor && out.length < max);
-  return out;
 }
 
 export function songsIndex(artists: { slug: string; a: string; songs: [string, string][] }[], lang: Lang): string {
@@ -838,14 +832,14 @@ const html = (body: string, status = 200, ttl = 3600) =>
   new Response(body, { status, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': `public, max-age=${ttl}`, 'x-content-type-options': 'nosniff' } });
 
 /** The SEO page for a path, or null when the path belongs to the app. */
-export async function seoRoute(url: URL, kv: SeoKV): Promise<Response | null> {
+export function seoRoute(url: URL, store: SongStore): Response | null {
   const p = url.pathname.replace(/\/+$/, '') || '/';
   if (p !== url.pathname && url.pathname !== '/') return Response.redirect(url.origin + p + url.search, 301);
   if (p === '/en') return Response.redirect(url.origin + '/en/chords', 302);
   if (p === '/robots.txt') return new Response(ROBOTS, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
   if (p === '/sitemap.xml') {
-    const songs = await listKeys(kv, 's:');
-    const artists = [...new Set(songs.map((k) => k.split('/')[0]))];
+    const songs = Object.keys(store).sort();
+    const artists = [...artistsOf(store).keys()].sort();
     const paths = [...staticPaths(), ...(['it', 'en'] as Lang[]).flatMap((l) => [...artists.map((a) => `${SONGS[l]}/${a}`), ...songs.map((k) => `${SONGS[l]}/${k}`)])];
     return new Response(sitemap(paths), { headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
   }
@@ -864,8 +858,7 @@ export async function seoRoute(url: URL, kv: SeoKV): Promise<Response | null> {
       return r ? html(r, 200, 86400) : null;
     }
     if (p === SONGS[lang]) {
-      const keys = await listKeys(kv, 'a:', 3000);
-      const artists = (await Promise.all(keys.map(async (slug) => ({ slug, ...((await kv.get(`a:${slug}`, 'json')) as { a: string; songs: [string, string][] }) })))).filter((a) => a.a);
+      const artists = [...artistsOf(store)].map(([slug, a]) => ({ slug, ...a }));
       artists.sort((x, y) => x.a.localeCompare(y.a));
       return html(songsIndex(artists, lang));
     }
@@ -873,24 +866,24 @@ export async function seoRoute(url: URL, kv: SeoKV): Promise<Response | null> {
       const [artist, song, extra] = p.slice(SONGS[lang].length + 1).split('/');
       if (extra !== undefined) return null;
       if (!song) {
-        const a = (await kv.get(`a:${artist}`, 'json')) as { a: string; songs: [string, string][] } | null;
+        const a = artistsOf(store).get(artist);
         return a ? html(artistPage(artist, a, lang)) : null;
       }
-      const s = (await kv.get(`s:${artist}/${song}`, 'json')) as SongPage | null;
+      const s = store[`${artist}/${song}`];
       return s ? html(songPage(s, lang)) : null;
     }
   }
   return null;
 }
 
-/** Popular song pages for the home page. */
-export async function popularSongs(kv: SeoKV, n = 30): Promise<[string, string, string][]> {
-  const keys = (await listKeys(kv, 's:', 1000)).slice(0, 400);
-  const pick = keys.slice(0, n);
+/** Song pages for the home page: the best-known (most voted at the source is unknown here, so a stable daily pick). */
+export function popularSongs(store: SongStore, n = 30): [string, string, string][] {
+  const keys = Object.keys(store).sort();
+  const day = Math.floor(Date.now() / 864e5);
   const out: [string, string, string][] = [];
-  for (const k of pick) {
-    const s = (await kv.get(`s:${k}`, 'json')) as SongPage | null;
-    if (s) out.push([`${SONGS.it}/${k}`, s.t, s.a]);
+  for (let i = 0; i < Math.min(n, keys.length); i++) {
+    const k = keys[(day * 37 + i * Math.max(1, Math.floor(keys.length / n))) % keys.length];
+    out.push([`${SONGS.it}/${k}`, store[k].t, store[k].a]);
   }
   return out;
 }

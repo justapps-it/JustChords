@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { artistPage, chordPage, compress, coursePage, dictionaryIndex, metronomePage, saveSongPage, seoRoute, slugify, songPage, songSummary, staticPaths, transposePage, tunerPage, type SeoKV } from '../src/worker/seo';
+import { addSongPage, artistPage, artistsOf, chordPage, compress, coursePage, dictionaryIndex, metronomePage, popularSongs, seoRoute, slugify, songPage, songSummary, staticPaths, transposePage, tunerPage, type SongStore } from '../src/worker/seo';
 import type { FetchedSong } from '../src/lib/sources';
 
 const RIPTIDE: FetchedSong = {
@@ -29,23 +29,6 @@ Am              G                  C
 Different words but the same old chords
 `,
 };
-
-function memKV(): SeoKV & { data: Map<string, string> } {
-  const data = new Map<string, string>();
-  return {
-    data,
-    async get(k) {
-      const v = data.get(k);
-      return v === undefined ? null : JSON.parse(v);
-    },
-    async put(k, v) {
-      data.set(k, v);
-    },
-    async list({ prefix }) {
-      return { keys: [...data.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name })), list_complete: true };
-    },
-  };
-}
 
 describe('seo', () => {
   it('slugifies names', () => {
@@ -83,19 +66,21 @@ describe('seo', () => {
   });
 
   it('stores song and artist pages and lists them in the sitemap', async () => {
-    const kv = memKV();
-    await saveSongPage(kv, RIPTIDE);
-    expect(kv.data.has('s:vance-joy/riptide')).toBe(true);
-    expect(JSON.parse(kv.data.get('a:vance-joy')!).songs).toEqual([['riptide', 'Riptide']]);
-    const page = await seoRoute(new URL('https://chords.justapps.it/accordi/vance-joy/riptide'), kv);
+    const kv: SongStore = {};
+    expect(addSongPage(kv, RIPTIDE)).toBe(true);
+    expect(addSongPage(kv, RIPTIDE)).toBe(false);
+    expect(Object.keys(kv)).toEqual(['vance-joy/riptide']);
+    expect(artistsOf(kv).get('vance-joy')!.songs).toEqual([['riptide', 'Riptide']]);
+    expect(popularSongs(kv, 30)).toEqual([['/accordi/vance-joy/riptide', 'Riptide', 'Vance Joy']]);
+    const page = seoRoute(new URL('https://chords.justapps.it/accordi/vance-joy/riptide'), kv);
     expect(page!.status).toBe(200);
     expect(await page!.text()).toContain('<link rel="alternate" hreflang="en" href="https://chords.justapps.it/en/chords/vance-joy/riptide">');
-    const a = await seoRoute(new URL('https://chords.justapps.it/en/chords/vance-joy'), kv);
+    const a = seoRoute(new URL('https://chords.justapps.it/en/chords/vance-joy'), kv);
     expect(await a!.text()).toContain('/en/chords/vance-joy/riptide');
-    const map = await (await seoRoute(new URL('https://chords.justapps.it/sitemap.xml'), kv))!.text();
+    const map = await seoRoute(new URL('https://chords.justapps.it/sitemap.xml'), kv)!.text();
     expect(map).toContain('https://chords.justapps.it/accordi/vance-joy/riptide');
     expect(map).toContain('https://chords.justapps.it/accordi-chitarra/fa-diesis-minore');
-    expect(await seoRoute(new URL('https://chords.justapps.it/accordi/nobody/nothing'), kv)).toBeNull();
+    expect(seoRoute(new URL('https://chords.justapps.it/accordi/nobody/nothing'), kv)).toBeNull();
     expect(artistPage('vance-joy', { a: 'Vance Joy', songs: [['riptide', 'Riptide']] }, 'it')).toContain('Vance Joy');
   });
 
@@ -111,6 +96,15 @@ describe('seo', () => {
     for (const p of staticPaths().filter((x) => /guitar-chords\/|accordi-chitarra\//.test(x))) {
       const [lang, slug] = p.startsWith('/en/') ? (['en', p.split('/')[3]] as const) : (['it', p.split('/')[2]] as const);
       expect(chordPage(slug, lang), p).not.toBeNull();
+    }
+  });
+
+  it('ships valid bundled song pages', async () => {
+    const store = (await import('../data/song-pages.json')).default as unknown as SongStore;
+    expect(Object.keys(store).length).toBeGreaterThan(500);
+    for (const [k, p] of Object.entries(store)) {
+      expect(k).toBe(`${slugify(p.a)}/${slugify(p.t)}`);
+      expect(p.sections.length).toBeGreaterThan(0);
     }
   });
 
