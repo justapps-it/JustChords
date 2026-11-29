@@ -54,6 +54,22 @@ object Sources {
         return if (source == "ug") "https://www.ultimate-guitar.com/search.php?search_type=title&value=$e" else "https://www.accordiespartiti.it/?s=$e"
     }
 
+    fun aesApiSearchUrl(q: String) =
+        "https://www.accordiespartiti.it/wp-json/wp/v2/search?search=${java.net.URLEncoder.encode(q, "UTF-8").replace("+", "%20")}&per_page=12&subtype=post"
+
+    private fun isAesSong(url: String) = uri(url)?.let { it.host.lowercase().endsWith("accordiespartiti.it") && Regex("^/accordi/.+/.+/.+").containsMatchIn(it.path ?: "") } == true
+
+    /** WordPress REST search JSON (Accordi e Spartiti). */
+    fun parseAesApi(json: String): List<SearchResult> {
+        val a = runCatching { org.json.JSONArray(json) }.getOrNull() ?: return emptyList()
+        return (0 until a.length()).mapNotNull { i ->
+            val r = a.optJSONObject(i) ?: return@mapNotNull null
+            val url = r.optString("url").takeIf { isAesSong(it) } ?: return@mapNotNull null
+            val (title, artist) = aesTitle(r.optString("title"), url)
+            SearchResult("aes", title, artist, url, "Accordi", null, null)
+        }
+    }
+
     private val ENTITIES = mapOf(
         "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ", "egrave" to "è", "eacute" to "é", "agrave" to "à",
         "ograve" to "ò", "ugrave" to "ù", "igrave" to "ì", "rsquo" to "’", "lsquo" to "‘", "ldquo" to "“", "rdquo" to "”", "hellip" to "…", "ndash" to "–", "mdash" to "—",

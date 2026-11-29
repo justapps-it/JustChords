@@ -72,8 +72,9 @@ class Account(
     private val library: Library,
     private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis,
+    cache: SharedPreferences? = null,
 ) {
-    val api = Api(token = { token })
+    val api = Api(token = { token }, cache = cache)
     private var token: String?
         get() = prefs.getString("token", null)
         set(v) = prefs.edit().apply { if (v == null) remove("token") else putString("token", v) }.apply()
