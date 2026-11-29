@@ -32,7 +32,7 @@ interface Env {
 
 const UA = 'Mozilla/5.0 (compatible; JustChords/1.1; +https://chords.justapps.it)';
 const ORIGINS = ['https://chords.justapps.it', 'https://appassets.androidplatform.net', 'http://localhost:5173', 'http://localhost:4173'];
-const CACHE_V = '7';
+const CACHE_V = '8';
 const edge = (caches as unknown as { default: Cache }).default;
 
 class HttpError extends Error {
