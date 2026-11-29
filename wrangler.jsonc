@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/", "/accordi*", "/accordatore*", "/metronomo*", "/trasporre-accordi*", "/corsi*", "/en*", "/sitemap.xml", "/robots.txt"]
   },
   "kv_namespaces": [{ "binding": "USERS", "id": "f43870e697004b0dadb8d2fe9384748c" }],
   "ai": { "binding": "AI" },

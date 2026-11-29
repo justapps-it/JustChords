@@ -38,7 +38,7 @@ export default function App() {
     }
     // PWA share target / Android share: /share?title=&text=&url=
     // First visit: sign in or later (not when opened for a link, a legal page or a shared item).
-    if (!welcomed() && !acc.user && location.pathname === '/' && (!location.hash || location.hash === '#/')) go('/welcome', true);
+    if (!welcomed() && !acc.user && !/bot|crawl|spider|slurp|lighthouse/i.test(navigator.userAgent) && location.pathname === '/' && (!location.hash || location.hash === '#/')) go('/welcome', true);
     if (location.pathname === '/share') {
       const q = new URLSearchParams(location.search);
       history.replaceState(null, '', '/');
