@@ -18,8 +18,8 @@ android {
         applicationId = "it.justapps.justchords"
         minSdk = 29
         targetSdk = 36
-        versionCode = 13
-        versionName = "2.3.5"
+        versionCode = 14
+        versionName = "2.3.6"
     }
 
     buildFeatures {

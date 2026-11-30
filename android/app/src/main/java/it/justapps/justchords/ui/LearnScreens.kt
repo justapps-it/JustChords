@@ -60,6 +60,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableLongStateOf
+import it.justapps.justchords.core.ChordSync
+import it.justapps.justchords.core.MediaRef
+import it.justapps.justchords.audio.Decoder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -547,7 +551,13 @@ fun SongLearnScreen(songId: String) {
     fun isDone(l: Lesson) = "song:$songId:${l.id}" in done
     val parsed = remember(song.chordpro) { ChordPro.parse(song.chordpro) }
     val list = rememberLazyListState()
-    val along = rememberPlayAlong(parsed, level, list)
+    val along = rememberPlayAlong(parsed, song.chordpro.hashCode(), level, list)
+    // Find the video and its streams while the page is read: the play button is then quick.
+    LaunchedEffect(songId) {
+        val id = song.youtube ?: runCatching { a.account.api.videos("${song.title} ${song.artist}".trim()).firstOrNull()?.id }.getOrNull()
+        along.found = id
+        if (id != null) LinkAudio().prefetch(id, a.scope)
+    }
 
     Page("${t("learn")}: ${song.title}") { pad ->
       Box(Modifier.fillMaxSize()) {
@@ -595,7 +605,7 @@ fun SongLearnScreen(songId: String) {
             }
             item(key = "playalong") { PlayAlong(along, song.title, song.artist, song.youtube) }
             item { Spacer(Modifier.height(4.dp)) }
-            sheetItems(parsed, RenderOptions(-plan.capo, st.notation, false, false), 1f, current = along.current, onChord = null)
+            sheetItems(parsed, RenderOptions(-plan.capo, st.notation, false, false), 1f, current = along.current, onLine = along.resyncer(), onChord = null)
         }
         MiniPlayer(along, Modifier.align(Alignment.BottomEnd).padding(12.dp))
       }
@@ -604,17 +614,36 @@ fun SongLearnScreen(songId: String) {
 
 /** The original video under the lessons: its player, and the lyric line being sung. */
 class PlayAlongState(val speeds: List<Float>, val list: LazyListState, val sheetKeys: List<String>) {
+    /** The video found for the song (before the play button is pressed). */
+    var found by mutableStateOf<String?>(null)
     var id by mutableStateOf<String?>(null)
+    /** Listening to the chords of the video, to follow the song. */
+    var syncing by mutableStateOf(false)
+    /** Correction set by tapping the line being sung. */
+    var offset by mutableLongStateOf(0L)
     var yt by mutableStateOf<YtPlayer?>(null)
     var times by mutableStateOf<LyricTimes?>(null)
     var follow by mutableStateOf(true)
     var current by mutableStateOf<String?>(null)
     /** The big player has scrolled away: show the small one. */
     val mini by derivedStateOf { yt != null && list.layoutInfo.visibleItemsInfo.none { it.key == "playalong" } }
+
+    /** Tapping a line while the video plays: that line is now. */
+    fun resyncer(): ((String) -> Unit)? {
+        val yt = yt ?: return null
+        val times = times ?: return null
+        return { key ->
+            times.timeOf(key)?.let { at ->
+                offset = yt.player.currentPosition - at
+                follow = true
+            }
+        }
+    }
 }
 
 @Composable
-private fun rememberPlayAlong(song: ParsedSong, level: Int, list: LazyListState): PlayAlongState {
+private fun rememberPlayAlong(song: ParsedSong, songKey: Int, level: Int, list: LazyListState): PlayAlongState {
+    val ctx = LocalContext.current
     val speeds = remember(level) { Learn.alongSpeeds(level) }
     val s = remember(song) { PlayAlongState(speeds, list, sheetKeys(song)) }
     val id = s.id
@@ -624,22 +653,36 @@ private fun rememberPlayAlong(song: ParsedSong, level: Int, list: LazyListState)
             s.yt?.let { if (it.speed < speeds.lastIndex) { it.speed++; mp.seekTo(0); mp.play() } }
         })
         s.yt = yt
-        // Times of the lyric lines: from the video's subtitles, else spread over the song.
-        LaunchedEffect(yt.media, yt.ready) {
+        // Times of the lyric lines: kept from last time, else the video's subtitles,
+        // else its chords (the phone listens to them), else spread over the song.
+        LaunchedEffect(yt.media) {
             val m = yt.media ?: return@LaunchedEffect
-            if (s.times?.fromSubtitles == true) return@LaunchedEffect
-            var best: LyricTimes? = null
+            s.offset = 0
+            val cache = ctx.getSharedPreferences("justchords-cache", android.content.Context.MODE_PRIVATE)
+            val key = "sync-$id-$songKey"
+            cache.getString(key, null)?.let(LyricTimes::decode)?.let { s.times = it; return@LaunchedEffect }
+            val durMs = (m.seconds ?: 0) * 1000L
+            s.times = LyricSync.spread(song, durMs)
             val la = LinkAudio()
+            var subs: LyricTimes? = null
             for (u in m.subtitles) {
                 val vtt = la.text(u) ?: continue
-                val r = LyricSync.align(song, LyricSync.parseVtt(vtt), yt.dur.toLong()) ?: continue
-                if (best == null || r.score > best.score) best = r
-                if (best.score > 0.6) break
+                val r = LyricSync.align(song, LyricSync.parseVtt(vtt), durMs) ?: continue
+                if (subs == null || r.score > subs.score) subs = r
+                if (subs.score > 0.6) break
             }
-            s.times = best ?: if (yt.ready) LyricSync.spread(song, yt.dur.toLong()) else null
+            val best = if (subs != null && subs.score >= 0.5) subs else {
+                s.syncing = true
+                val chords = try { chordTimes(ctx, la, m, song, durMs) } finally { s.syncing = false }
+                chords ?: subs
+            }
+            if (best != null) {
+                s.times = best
+                cache.edit().putString(key, best.encode()).apply()
+            }
         }
         LaunchedEffect(yt) {
-            snapshotFlow { s.times?.lineAt(yt.pos.toLong()) }.collect { s.current = it }
+            snapshotFlow { s.times?.lineAt(yt.pos.toLong() - s.offset) }.collect { s.current = it }
         }
         // Scroll with the song, the line being sung a third down the screen.
         LaunchedEffect(yt) {
@@ -665,6 +708,26 @@ private fun rememberPlayAlong(song: ParsedSong, level: Int, list: LazyListState)
     return s
 }
 
+/** The video's chords laid over the sheet's: the phone fetches the lightest sound and listens to it. */
+private suspend fun chordTimes(ctx: android.content.Context, la: LinkAudio, m: LinkAudio.Playable, song: ParsedSong, durMs: Long): LyricTimes? {
+    val f = java.io.File(ctx.cacheDir, "along-${System.nanoTime()}.m4a")
+    return try {
+        la.download(MediaRef(m.small ?: m.audio, null, null, null, listOfNotNull(m.audio.takeIf { m.small != null })), f, null) {}
+        val pcm = Decoder.decode(ctx, android.net.Uri.fromFile(f), 600)
+        f.delete()
+        withContext(Dispatchers.Default) {
+            ChordSync.align(song, ChordSync.chromagram(Dsp(), pcm.samples, pcm.sampleRate), durMs.takeIf { it > 0 } ?: (pcm.samples.size * 1000L / pcm.sampleRate))
+        }
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        android.util.Log.w("PlayAlong", "chord sync failed", e)
+        null
+    } finally {
+        f.delete()
+    }
+}
+
 @Composable
 private fun PlayAlong(s: PlayAlongState, title: String, artist: String, youtube: String?) {
     val t = rememberT()
@@ -685,7 +748,7 @@ private fun PlayAlong(s: PlayAlongState, title: String, artist: String, youtube:
             Button(
                 {
                     scope.launch {
-                        val id = youtube ?: runCatching { a.account.api.videos("$title $artist".trim()).firstOrNull()?.id }.getOrNull()
+                        val id = s.found ?: youtube ?: runCatching { a.account.api.videos("$title $artist".trim()).firstOrNull()?.id }.getOrNull()
                         if (id == null) failed = true else { s.follow = true; s.id = id }
                     }
                 },
@@ -703,8 +766,17 @@ private fun FollowChip(s: PlayAlongState) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilterChip(s.follow, { s.follow = !s.follow }, { Text(t("followLyrics")) }, leadingIcon = { Icon(Icons.Rounded.Subtitles, null, Modifier.size(18.dp)) }, colors = chipColors())
         Spacer(Modifier.width(8.dp))
-        Text(t(if (times.fromSubtitles) "syncSubs" else "syncEstimate"), color = just.muted, fontSize = 12.sp)
+        Text(
+            when {
+                s.syncing -> t("syncWorking")
+                times.source == LyricTimes.Source.SUBTITLES -> t("syncSubs")
+                times.source == LyricTimes.Source.CHORDS -> t("syncChords")
+                else -> t("syncEstimate")
+            },
+            color = just.muted, fontSize = 12.sp, modifier = Modifier.weight(1f),
+        )
     }
+    Muted(t("syncTap"), small = true)
 }
 
 /** The video, small, in a corner while the sheet scrolls (it stays visible and keeps playing). */

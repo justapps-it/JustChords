@@ -9,9 +9,25 @@ import java.text.Normalizer
 data class Cue(val start: Long, val end: Long, val text: String)
 
 /** Line key (as in the sheet: "l<section>-<line>") → start time in ms, in order. */
-data class LyricTimes(val times: List<Pair<String, Long>>, val fromSubtitles: Boolean, val score: Double = 0.0) {
+data class LyricTimes(val times: List<Pair<String, Long>>, val source: Source, val score: Double = 0.0) {
+    enum class Source { SUBTITLES, CHORDS, ESTIMATE }
+
+    val fromSubtitles get() = source == Source.SUBTITLES
+
     /** The line being sung at [pos] ms (null before the first). */
     fun lineAt(pos: Long): String? = times.lastOrNull { it.second <= pos + 300 }?.first
+
+    fun timeOf(key: String): Long? = times.firstOrNull { it.first == key }?.second
+
+    /** As text, to keep on the phone ("key=ms;..."). */
+    fun encode() = source.name + "|" + score + "|" + times.joinToString(";") { "${it.first}=${it.second}" }
+
+    companion object {
+        fun decode(s: String): LyricTimes? = runCatching {
+            val (src, sc, list) = s.split("|", limit = 3)
+            LyricTimes(list.split(";").map { it.substringBefore("=") to it.substringAfter("=").toLong() }, Source.valueOf(src), sc.toDouble())
+        }.getOrNull()
+    }
 }
 
 object LyricSync {
@@ -89,7 +105,7 @@ object LyricSync {
             }
         }
         if (hits < maxOf(2, lines.size / 5)) return null
-        return LyricTimes(fill(lines.map { it.first }, found, durationMs), true, hits.toDouble() / lines.size)
+        return LyricTimes(fill(lines.map { it.first }, found, durationMs), LyricTimes.Source.SUBTITLES, hits.toDouble() / lines.size)
     }
 
     /** Without subtitles: lines evenly over the song, skipping intro and outro. */
@@ -98,10 +114,10 @@ object LyricSync {
         if (lines.isEmpty() || durationMs <= 0) return null
         val from = durationMs * 0.07
         val to = durationMs * 0.93
-        return LyricTimes(lines.mapIndexed { i, l -> l.first to (from + (to - from) * i / lines.size).toLong() }, false)
+        return LyricTimes(lines.mapIndexed { i, l -> l.first to (from + (to - from) * i / lines.size).toLong() }, LyricTimes.Source.ESTIMATE)
     }
 
-    private fun fill(keys: List<String>, found: Array<Long?>, durationMs: Long): List<Pair<String, Long>> {
+    fun fill(keys: List<String>, found: Array<Long?>, durationMs: Long): List<Pair<String, Long>> {
         val n = keys.size
         val t = LongArray(n)
         var i = 0
