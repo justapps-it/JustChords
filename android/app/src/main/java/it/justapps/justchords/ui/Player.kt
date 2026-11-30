@@ -137,7 +137,11 @@ class YtPlayer(val id: String, val player: ExoPlayer, val speeds: List<Float>) {
 fun rememberYtPlayer(id: String, speeds: List<Float> = listOf(0.5f, 0.75f, 1f), initialSpeed: Int = speeds.lastIndex, onEnded: ((ExoPlayer) -> Unit)? = null): YtPlayer {
     val ctx = LocalContext.current
     val ended by androidx.compose.runtime.rememberUpdatedState(onEnded)
-    val yt = remember(id) { YtPlayer(id, ExoPlayer.Builder(ctx).build(), speeds).apply { speed = initialSpeed } }
+    val yt = remember(id) {
+        // Start as soon as a second is buffered (the default waits longer).
+        val load = androidx.media3.exoplayer.DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 50_000, 800, 2_000).build()
+        YtPlayer(id, ExoPlayer.Builder(ctx).setLoadControl(load).build(), speeds).apply { speed = initialSpeed }
+    }
     val player = yt.player
     DisposableEffect(player) {
         val l = object : androidx.media3.common.Player.Listener {
