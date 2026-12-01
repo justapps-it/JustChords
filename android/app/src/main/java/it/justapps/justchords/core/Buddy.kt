@@ -165,10 +165,11 @@ object Buddy {
                 // "mi", "la", "si", "do", "fa" are everyday words too: bare, they count only after "il", "accordo"… or before "minore".
                 val sure = !bare || prev in BEFORE || next in setOf("minore", "maggiore", "diesis", "bemolle", "settima") || words.size == 1 || (w[0].isUpperCase() && i > 0)
                 if (sure) {
-                    val minor = min.isNotEmpty() || next == "minore"
+                    val after = listOfNotNull(next, words.getOrNull(i + 2)?.lowercase())
+                    val minor = min.isNotEmpty() || "minore" in after
                     val sharp = acc == "#" || acc == "♯" || next == "diesis"
                     val flat = acc == "b" || acc == "♭" || next == "bemolle"
-                    val seventh = tail.ifEmpty { if (next == "settima" || words.getOrNull(i + 2)?.lowercase() == "settima") "7" else "" }
+                    val seventh = tail.ifEmpty { if ("settima" in after) "7" else "" }
                     return SOLFEGE[root] + (if (sharp) "#" else if (flat) "b" else "") + (if (minor) "m" else "") + seventh
                 }
             }
