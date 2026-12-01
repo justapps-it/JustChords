@@ -184,3 +184,25 @@ class Library(private val file: File, private val now: () -> Long = System::curr
         commit(incoming.copy(songs = songs), false)
     }
 }
+
+/**
+ * A song of a chordlist that is not in the library yet (imported from a music
+ * app): "ref:" + {t, a, c, y}. Opening it finds the chords and saves the song;
+ * the website skips these entries.
+ */
+object SongRef {
+    const val PREFIX = "ref:"
+
+    fun isRef(entry: String) = entry.startsWith(PREFIX)
+
+    fun encode(s: it.justapps.justchords.core.ThemeSong): String = PREFIX + JSONObject().put("t", s.title).put("a", s.artist).apply {
+        s.cover?.let { put("c", it) }
+        s.youtube?.let { put("y", it) }
+    }.toString()
+
+    fun decode(entry: String): it.justapps.justchords.core.ThemeSong? {
+        if (!isRef(entry)) return null
+        val o = runCatching { JSONObject(entry.removePrefix(PREFIX)) }.getOrNull() ?: return null
+        return it.justapps.justchords.core.ThemeSong(o.optString("t"), o.optString("a"), o.optString("c").ifEmpty { null }, o.optString("y").ifEmpty { null })
+    }
+}
