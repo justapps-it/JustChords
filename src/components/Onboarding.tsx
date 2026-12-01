@@ -85,7 +85,7 @@ export function Welcome() {
   }, [acc.user]);
   return (
     <div className="page welcome">
-      <img src="/favicon.svg?v=2" alt="" width="88" height="88" />
+      <img src="/favicon.svg?v=3" alt="" width="88" height="88" />
       <h1>{t('welcomeTitle')}</h1>
       <p className="muted">{t('welcomeText')}</p>
       <Consent value={consent} onChange={setConsent} />
