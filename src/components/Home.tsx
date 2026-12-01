@@ -161,7 +161,7 @@ export function Home() {
       {android && (
         <section className="android" id="android">
           <div className="android-card">
-            <img className="android-icon" src="/icons/icon-192.png?v=1" alt="" width="80" height="80" />
+            <img className="android-icon" src="/icons/icon-192.png?v=3" alt="" width="80" height="80" />
             <div className="android-body">
               <span className="android-badge">
                 {t('appBadge')} · v{android.version}
