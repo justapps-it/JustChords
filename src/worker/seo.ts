@@ -244,14 +244,14 @@ ${links.join('\n')}
 <meta property="og:locale" content="${o.lang === 'it' ? 'it_IT' : 'en_US'}">
 <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f0f10" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/icons/icon-180.png?v=2">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/icon-180.png?v=3">
 <style>${CSS}</style>
 ${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
 </head>
 <body>
-<header><a class="brand" href="/"><img src="/favicon.svg?v=2" alt="" width="28" height="28">Just Chords</a><nav>${NAV[o.lang].map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}${other ? `<a href="${other}" hreflang="${o.lang === 'it' ? 'en' : 'it'}">${o.lang === 'it' ? 'EN' : 'IT'}</a>` : ''}</nav></header>
+<header><a class="brand" href="/"><img src="/favicon.svg?v=3" alt="" width="28" height="28">Just Chords</a><nav>${NAV[o.lang].map(([h, t]) => `<a href="${h}">${t}</a>`).join('')}${other ? `<a href="${other}" hreflang="${o.lang === 'it' ? 'en' : 'it'}">${o.lang === 'it' ? 'EN' : 'IT'}</a>` : ''}</nav></header>
 <main>${crumbs}${o.body}</main>
 <footer><a href="https://www.ticly.it">Just × <span class="ticly">ticly</span></a> · Just Chords · <a href="https://www.justapps.it">JustApps</a> · <a href="/#/privacy">Privacy</a> · <a href="/#/terms">${o.lang === 'it' ? 'Termini' : 'Terms'}</a> · info@ticly.it</footer>
 ${o.script ? `<script>${o.script}</script>` : ''}
