@@ -91,7 +91,7 @@ export default function App() {
       {!stage && (
         <header className="top">
           <a className="brand" href="#/">
-            <img src="/favicon.svg?v=2" alt="" width="32" height="32" />
+            <img src="/favicon.svg?v=3" alt="" width="32" height="32" />
             <span>Just-Chords</span>
           </a>
           <nav className="top-actions">
