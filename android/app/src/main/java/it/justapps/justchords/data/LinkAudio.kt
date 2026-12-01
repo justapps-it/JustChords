@@ -207,7 +207,7 @@ class LinkAudio(private val userAgent: String = UA) {
             compareBy<AudioStream>({ if (it.format == MediaFormat.M4A) 0 else 1 }, { it.averageBitrate.let { b -> if (b <= 0) 999 else kotlin.math.abs(b - 128) } }),
         )
 
-    private fun initNewPipe() {
+    fun initNewPipe() {
         if (newPipeReady) return
         synchronized(LinkAudio::class.java) {
             if (!newPipeReady) {

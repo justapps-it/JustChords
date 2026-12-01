@@ -27,7 +27,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +61,9 @@ import coil3.compose.AsyncImage
 import it.justapps.justchords.core.Theme
 import it.justapps.justchords.core.ThemeSong
 import it.justapps.justchords.core.Themes
+import it.justapps.justchords.data.Setlist
+import it.justapps.justchords.data.SongRef
+import it.justapps.justchords.data.uid
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
@@ -121,6 +127,10 @@ fun ThemeScreen(id: String) {
     val th = remember(id) { Themes.byId(id) } ?: run { nav.popBackStack(); return }
     val today = remember { LocalDate.now() }
     val (songs, err) = themeSongs(th)
+    val a = app()
+    val opener = rememberSongOpener()
+    LaunchedEffect(songs) { songs?.let { Resolve.prefetch(a, it) } }
+    var saved by remember { mutableStateOf(false) }
 
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = PaddingValues(bottom = 40.dp)) {
         item {
@@ -134,9 +144,22 @@ fun ThemeScreen(id: String) {
         item {
             Muted(if (th.dynamic == "year") "${t("themeHint")} ${t("themeSource")}" else t("themeHint"), Modifier.padding(horizontal = 20.dp, vertical = 14.dp), small = true)
         }
+        if (songs != null && songs.isNotEmpty()) item {
+            OutlinedButton(
+                {
+                    if (!saved) {
+                        val list = Setlist(uid(), th.title(lang, today), songs.map { s -> Resolve.inLibrary(a, s)?.id ?: SongRef.encode(s) }, System.currentTimeMillis())
+                        a.library.saveSetlists(a.library.state.value.setlists + list)
+                        saved = true
+                        nav.navigate("setlist/${list.id}")
+                    }
+                },
+                Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp), enabled = !saved,
+            ) { Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, null); Spacer(Modifier.width(8.dp)); Text(t(if (saved) "chordlistSaved" else "saveAsChordlist")) }
+        }
         when {
             songs != null -> itemsIndexed(songs, key = { i, s -> "$i${s.title}${s.artist}" }) { i, s ->
-                ThemeSongRow(i + 1, s, th) { nav.navigate("find?q=${enc("${s.title} ${s.artist}")}&t=${enc(s.title)}&a=${enc(s.artist)}") }
+                ThemeSongRow(i + 1, s, th, busy = opener.busy == s) { opener.open(s) }
             }
             err -> item { Muted(t("themeOffline"), Modifier.padding(horizontal = 20.dp)) }
             else -> items(8) {
@@ -147,7 +170,7 @@ fun ThemeScreen(id: String) {
 }
 
 @Composable
-private fun ThemeSongRow(n: Int, s: ThemeSong, th: Theme, onClick: () -> Unit) {
+private fun ThemeSongRow(n: Int, s: ThemeSong, th: Theme, busy: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)), contentAlignment = Alignment.Center) {
             if (s.cover != null) AsyncImage(s.cover, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -161,7 +184,8 @@ private fun ThemeSongRow(n: Int, s: ThemeSong, th: Theme, onClick: () -> Unit) {
             Text(s.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(s.artist, color = just.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = just.muted, modifier = Modifier.size(18.dp))
+        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = JustOrange)
+        else Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, tint = just.muted, modifier = Modifier.size(18.dp))
     }
 }
 

@@ -75,6 +75,14 @@ import it.justapps.justchords.core.Sources
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import it.justapps.justchords.core.ThemeSong
+import it.justapps.justchords.data.SongRef
 
 private fun fileName(ctx: Context, uri: Uri): String =
     runCatching {
@@ -249,6 +257,9 @@ fun SetlistScreen(id: String) {
     var adding by remember { mutableStateOf(false) }
     var rename by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
+    val opener = rememberSongOpener()
+    val refs = remember(list.songs) { list.songs.mapNotNull { SongRef.decode(it) } }
+    LaunchedEffect(refs.size) { if (refs.isNotEmpty()) Resolve.prefetch(a, refs) }
     fun update(f: (it.justapps.justchords.data.Setlist) -> it.justapps.justchords.data.Setlist) =
         a.library.saveSetlists(lib.setlists.map { if (it.id == list.id) f(it).copy(updated = System.currentTimeMillis()) else it })
     fun move(i: Int, d: Int) {
@@ -263,20 +274,33 @@ fun SetlistScreen(id: String) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = 40.dp)) {
             item {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button({ nav.navigate("stage/${list.id}/0") }, enabled = list.songs.isNotEmpty(), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                    Button({ nav.navigate("stage/${list.id}/0") }, enabled = list.songs.any { lib.song(it) != null }, colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
                         Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(t("play"))
                     }
                     OutlinedButton({ adding = !adding }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text(t("addSongs")) }
                 }
             }
-            itemsIndexed(list.songs.mapNotNull { lib.song(it) }, key = { _, s -> s.id }) { i, s ->
-                SongRow(s, trailing = {
+            itemsIndexed(list.songs.filter { lib.song(it) != null || SongRef.isRef(it) }, key = { _, e -> e }) { _, e ->
+                val i = list.songs.indexOf(e)
+                val controls: @Composable () -> Unit = {
                     Row {
                         IconButton({ move(i, -1) }, enabled = i > 0) { Icon(Icons.Rounded.KeyboardArrowUp, "Up") }
                         IconButton({ move(i, 1) }, enabled = i < list.songs.size - 1) { Icon(Icons.Rounded.KeyboardArrowDown, "Down") }
-                        IconButton({ update { l -> l.copy(songs = l.songs - s.id) } }) { Icon(Icons.Rounded.Close, t("remove")) }
+                        IconButton({ update { l -> l.copy(songs = l.songs - e) } }) { Icon(Icons.Rounded.Close, t("remove")) }
                     }
-                }) { nav.navigate("song/${s.id}") }
+                }
+                val s = lib.song(e)
+                if (s != null) SongRow(s, trailing = controls) { nav.navigate("song/${s.id}") }
+                else SongRef.decode(e)?.let { r ->
+                    RefRow(r, opener.busy == r, controls) {
+                        opener.open(r) { song ->
+                            // From now on the list holds the saved song.
+                            val now = a.library.state.value.setlists.find { it.id == list.id } ?: return@open
+                            val next = if (song.id in now.songs) now.songs - e else now.songs.map { x -> if (x == e) song.id else x }
+                            a.library.saveSetlists(a.library.state.value.setlists.map { if (it.id == list.id) it.copy(songs = next, updated = System.currentTimeMillis()) else it })
+                        }
+                    }
+                }
             }
             if (adding) {
                 item { HorizontalDivider(Modifier.padding(vertical = 8.dp), color = just.line); Eyebrow(t("addSongs"), Modifier.padding(horizontal = 20.dp, vertical = 6.dp)) }
@@ -298,4 +322,24 @@ fun SetlistScreen(id: String) {
         },
         dismissButton = { TextButton({ confirm = false }) { Text(t("cancel")) } },
     )
+}
+
+/** A chordlist song whose chords are not saved yet: tapping finds and opens them. */
+@Composable
+fun RefRow(r: ThemeSong, busy: Boolean, trailing: @Composable () -> Unit, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(just.soft), contentAlignment = Alignment.Center) {
+            if (r.cover != null) coil3.compose.AsyncImage(r.cover, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            else Text(r.title.take(1).uppercase().ifEmpty { "♪" }, color = just.muted, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            if (busy) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Color.White)
+            }
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(r.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(r.artist, color = just.muted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        trailing()
+    }
 }

@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import it.justapps.justchords.ChordsApp
 import it.justapps.justchords.core.ChordPro
+import it.justapps.justchords.core.FetchedSong
+import it.justapps.justchords.data.Song
 import it.justapps.justchords.core.LinkKind
 import it.justapps.justchords.core.SearchResult
 import it.justapps.justchords.core.Signal
@@ -59,20 +61,26 @@ val SOURCE_NAME = mapOf("ug" to "Ultimate Guitar", "aes" to "Accordi e Spartiti"
 
 /** Imports a song page and opens it (Find.tsx openChords). */
 suspend fun openChords(a: ChordsApp, nav: NavHostController, url: String, title: String? = null, artist: String? = null, youtube: String? = null) {
+    val existing = a.library.findBySource(url)
+    val song = saveChords(a, url, title, artist, youtube)
+    nav.navigate("song/${song.id}") { if (existing == null) popUpTo("home") }
+}
+
+/** The chords page at [url] as a library song (the one already saved, when there is one). */
+suspend fun saveChords(a: ChordsApp, url: String, title: String? = null, artist: String? = null, youtube: String? = null, fetched: FetchedSong? = null): Song {
     val lib = a.library
     lib.findBySource(url)?.let { existing ->
         if (youtube != null && existing.youtube == null) lib.patchSong(existing.id, sync = true) { it.copy(youtube = youtube) }
-        nav.navigate("song/${existing.id}")
-        return
+        return existing
     }
-    val s = a.account.api.song(url)
+    val s = fetched ?: a.account.api.song(url)
     var cp = ChordPro.importText(s.text, ChordPro.Hint(s.title.ifEmpty { title }, s.artist.ifEmpty { artist }, url))
     val artistLine = Regex("(\\{artist:[^}]*\\}\\n?)")
     if (s.capo != null && !cp.contains("{capo:")) cp = cp.replaceFirst(artistLine, "$1{capo: ${s.capo}}\n")
     if (s.key != null && !cp.contains("{key:")) cp = cp.replaceFirst(artistLine, "$1{key: ${s.key}}\n")
     val song = lib.saveSong(cp) { it.copy(source = url, youtube = youtube) }
     a.account.signal(Signal.IMPORT, song.title, song.artist)
-    nav.navigate("song/${song.id}") { popUpTo("home") }
+    return song
 }
 
 @OptIn(ExperimentalLayoutApi::class)

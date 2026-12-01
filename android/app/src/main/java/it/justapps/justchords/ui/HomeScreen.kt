@@ -86,6 +86,10 @@ import it.justapps.justchords.data.SongLevels
 import it.justapps.justchords.data.uid
 import kotlinx.coroutines.delay
 import java.text.Normalizer
+import it.justapps.justchords.data.SongRef
+import it.justapps.justchords.core.ThemeSong
+import it.justapps.justchords.core.Playlists
+import androidx.compose.material.icons.rounded.Download
 
 private fun norm(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("[\\u0300-\\u036f]"), "")
 fun isLink(s: String) = Regex("^https?://\\S+$").matches(s.trim())
@@ -110,7 +114,13 @@ fun HomeScreen() {
     }
     val find = {
         val v = q.trim()
-        if (v.isNotEmpty()) nav.navigate(if (isLink(v)) "find?url=${enc(v)}" else "find?q=${enc(v)}")
+        if (v.isNotEmpty()) nav.navigate(
+            when {
+                isLink(v) && (Playlists.ref(v) != null || Playlists.isShortLink(v)) -> "importlist?url=${enc(v)}"
+                isLink(v) -> "find?url=${enc(v)}"
+                else -> "find?q=${enc(v)}"
+            },
+        )
     }
 
     Scaffold(
@@ -144,6 +154,7 @@ fun HomeScreen() {
             }
             if (q.isBlank()) {
                 item { ToolsRow(Modifier.padding(top = 16.dp)) }
+                item { BuddyCard(Modifier.padding(horizontal = 16.dp).padding(top = 16.dp)) }
                 item { ThemesRow(Modifier.padding(top = 12.dp)) }
                 item { RecsSection() }
             }
@@ -157,11 +168,12 @@ fun HomeScreen() {
             items(songs, key = { it.id }) { s -> SongRow(s) { nav.navigate("song/${s.id}") } }
             item {
                 SectionHeader(t("setlists"), Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp)) {
-                    TextButton({ newList = true }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(t("newSetlist")) }
+                    TextButton({ nav.navigate("importlist") }) { Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(t("importList")) }
+                    TextButton({ newList = true }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(t("newShort")) }
                 }
             }
             items(lib.setlists, key = { "sl" + it.id }) { l ->
-                ListRow(l.name, "${l.songs.size} ${t("songs")}", Icons.AutoMirrored.Rounded.QueueMusic) { nav.navigate("setlist/${l.id}") }
+                ListRow(l.name, "${l.songs.count { lib.song(it) != null || SongRef.isRef(it) }} ${t("songs")}", Icons.AutoMirrored.Rounded.QueueMusic) { nav.navigate("setlist/${l.id}") }
             }
             item { Muted(t("privacy"), Modifier.padding(20.dp), small = true) }
         }
@@ -320,6 +332,7 @@ private fun RecsSection() {
     val acc by a.account.state.collectAsState()
     val p = acc.profile
     val empty = p.genres.isEmpty() && p.artists.isEmpty() && lib.songs.isEmpty()
+    val opener = rememberSongOpener()
     val level = remember(lib.songs, p.level) { a.account.effectiveLevel(lib.songs) }
     val known = remember(lib.songs) { lib.songs.map { Taste.songKey(it.title, it.artist) } }
     val sig = listOf(p.genres, p.level, level, p.artists.keys.sorted().take(12), p.disliked.size, known.size).toString()
@@ -370,7 +383,7 @@ private fun RecsSection() {
         if (list != null) items(list, key = { it.key }) { r ->
             RecCard(r, reason(r), onOpen = {
                 a.account.signal(Signal.OPEN, r.title, r.artist, r.genres)
-                nav.navigate("find?q=${enc("${r.title} ${r.artist}")}&t=${enc(r.title)}&a=${enc(r.artist)}")
+                opener.open(ThemeSong(r.title, r.artist, r.cover))
             }, onLike = {
                 a.account.signal(Signal.LIKE, r.title, r.artist, r.genres)
             }, onDislike = {

@@ -9,7 +9,7 @@ import java.time.LocalDate
 // A theme is shown between its from/to dates (MM-DD, may wrap the new year).
 // The year's playlist is not a fixed list: the phone builds it from Deezer.
 
-data class ThemeSong(val title: String, val artist: String, val cover: String? = null)
+data class ThemeSong(val title: String, val artist: String, val cover: String? = null, val youtube: String? = null)
 
 data class Theme(
     val id: String,

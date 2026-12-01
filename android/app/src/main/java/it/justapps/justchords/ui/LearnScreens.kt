@@ -142,6 +142,7 @@ fun LearnScreen() {
     Page(t("learn"), onBack = null) { pad ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item { Muted(t("learnLead"), Modifier.padding(horizontal = 4.dp)) }
+            item { BuddyCard() }
             item {
                 JustCard(Modifier.fillMaxWidth()) {
                     Eyebrow(t("yourLevel"))
@@ -474,7 +475,7 @@ private fun RiffView(notes: List<it.justapps.justchords.core.Note>, current: Int
 
 /** Learn a chord: diagram, then the microphone checks it. */
 @Composable
-private fun ChordCheck(chord: String, done: Boolean, onHeard: () -> Unit) {
+internal fun ChordCheck(chord: String, done: Boolean, skip: Boolean = true, onHeard: () -> Unit) {
     val t = rememberT()
     val st = settings()
     var err by remember { mutableStateOf("") }
@@ -525,7 +526,7 @@ private fun ChordCheck(chord: String, done: Boolean, onHeard: () -> Unit) {
         }
         if (err.isNotEmpty()) Text(err, color = MaterialTheme.colorScheme.error)
     }
-    if (!done && !ok) TextButton2(t("markDone"), onHeard)
+    if (skip && !done && !ok) TextButton2(t("markDone"), onHeard)
 }
 
 @Composable
