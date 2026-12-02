@@ -1,4 +1,7 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { BookOpen, GraduationCap, House, UserRound } from 'lucide-react';
+import { TabBar } from './justui/bars';
+import { JustLogo } from './components/JustLogo';
 import { Analyze } from './components/Analyze';
 import { Dictionary } from './components/Dictionary';
 import { Editor } from './components/Editor';
@@ -53,9 +56,9 @@ export default function App() {
   }, []);
   useEffect(() => {
     document.documentElement.lang = st.lang;
-    if (st.theme === 'auto') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = st.theme;
-  }, [st.lang, st.theme]);
+    // Just UI is dark only.
+    document.documentElement.dataset.theme = 'dark';
+  }, [st.lang]);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [route.join('/')]);
@@ -92,33 +95,36 @@ export default function App() {
   }
   if (!body) body = lib.loaded || !page ? <Home /> : null;
 
-  const toggleTheme = () => {
-    const dark = st.theme === 'dark' || (st.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-    setSettings({ theme: dark ? 'light' : 'dark' });
-  };
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const tab = page === 'learn' || page === 'course' || page === 'lesson' ? 'learn' : page === 'chords' ? 'chords' : page === 'profile' ? 'profile' : !page ? 'home' : '';
+  const tabs = [
+    { id: 'home', label: 'Home', icon: House },
+    { id: 'learn', label: t('learn'), icon: GraduationCap },
+    { id: 'chords', label: t('dictionary'), icon: BookOpen },
+    { id: 'profile', label: t('profile'), icon: UserRound },
+  ];
+  const showTabs = !stage && page !== 'welcome' && page !== 'onboarding';
 
   return (
-    <div className={`app${stage ? ' is-stage' : ''}`}>
+    <div className={`app${stage ? ' is-stage' : ''}${showTabs ? ' has-tabs' : ''}`}>
       {!stage && (
         <header className="top">
-          <a className="brand" href="#/">
-            <img src="/favicon.svg?v=3" alt="" width="32" height="32" />
-            <span>Just Chords</span>
+          <a className="brand" href="#/" aria-label="Just Chords">
+            <JustLogo size={36} />
+            <span className="wordmark">
+              <span>just </span>Chords
+            </span>
           </a>
           <nav className="top-actions">
             <a className="nav-link learn-link" href="#/learn">
-              🎓 {t('learn')}
+              {t('learn')}
             </a>
             <a className="nav-link hide-sm" href="https://www.justapps.it">
               JustApps
             </a>
             <button className="icon-btn" onClick={() => setSettings({ lang: st.lang === 'it' ? 'en' : 'it' })} aria-label={t('language')} title={t('language')}>
               <span className="lang">{st.lang === 'it' ? 'EN' : 'IT'}</span>
-            </button>
-            <button className="icon-btn" onClick={toggleTheme} aria-label={t('theme')} title={t('theme')}>
-              <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z" fill="currentColor" />
-              </svg>
             </button>
             <a className="icon-btn account-btn" href="#/profile" aria-label={t('profile')} title={acc.user?.name ?? t('profile')}>
               {acc.user?.picture ? (
@@ -141,6 +147,29 @@ export default function App() {
         </header>
       )}
       <main>{body}</main>
+      {showTabs && (
+        <TabBar
+          className="tabbar"
+          position="fixed"
+          tabs={tabs}
+          value={tab}
+          onChange={(id) => go(id === 'home' ? '/' : `/${id}`)}
+          searching={searching}
+          onSearchingChange={setSearching}
+          query={query}
+          onQueryChange={setQuery}
+          onSearchSubmit={(v) => {
+            const q = v.trim();
+            if (!q) return;
+            setSearching(false);
+            setQuery('');
+            go(/^https?:\/\//.test(q) ? `/find?url=${encodeURIComponent(q)}` : `/find?q=${encodeURIComponent(q)}`);
+          }}
+          searchPlaceholder={t('search')}
+          searchLabel={t('search')}
+          navLabel="Just Chords"
+        />
+      )}
       {!stage && (
         <footer className="foot">
           <span>

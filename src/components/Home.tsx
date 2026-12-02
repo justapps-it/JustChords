@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AudioLines, BookOpen, GraduationCap, Headphones, Sparkles, Timer } from 'lucide-react';
 import { useT } from '../i18n';
 import { go } from '../router';
 import { saveSetlists, uid, useLibrary } from '../store';
@@ -77,17 +78,17 @@ export function Home() {
       <section className="tools">
         {(
           [
-            ['learn', '🎓', '/learn'],
-            ['analyze', '✨', '/analyze'],
-            ['tuner', '🎸', '/tuner'],
-            ['metronome', '⏱', '/metronome'],
-            ['listen', '🎧', '/listen'],
-            ['dictionary', '📖', '/chords'],
+            ['learn', GraduationCap, '/learn'],
+            ['analyze', Sparkles, '/analyze'],
+            ['tuner', AudioLines, '/tuner'],
+            ['metronome', Timer, '/metronome'],
+            ['listen', Headphones, '/listen'],
+            ['dictionary', BookOpen, '/chords'],
           ] as const
-        ).map(([k, icon, path]) => (
+        ).map(([k, Icon, path]) => (
           <button key={k} className="tool-card" onClick={() => go(path)}>
             <span className="tool-icon" aria-hidden="true">
-              {icon}
+              <Icon />
             </span>
             <span>{t(k)}</span>
           </button>
