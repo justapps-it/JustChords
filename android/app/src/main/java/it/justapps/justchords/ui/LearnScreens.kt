@@ -172,7 +172,7 @@ fun LearnScreen() {
                         Text(lesson.title.of(st.lang), style = MaterialTheme.typography.titleLarge)
                         Muted(course.title.of(st.lang), small = true)
                         Spacer(Modifier.height(12.dp))
-                        Button({ nav.navigate("lesson/${enc(lesson.id)}") }, colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                        Button({ nav.navigate("lesson/${enc(lesson.id)}") }, colors = ButtonDefaults.buttonColors()) {
                             Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(t("learnStart"), fontWeight = FontWeight.SemiBold)
                         }
                     }
@@ -401,16 +401,16 @@ fun LessonPlayer(lesson: Lesson, done: Boolean, onDone: () -> Unit) {
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (clock != null) {
-            Button(::stopClock, Modifier.height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+            Button(::stopClock, Modifier.height(52.dp), colors = ButtonDefaults.buttonColors()) {
                 Icon(Icons.Rounded.Pause, null); Spacer(Modifier.width(6.dp)); Text(t("learnPause"), fontWeight = FontWeight.SemiBold)
             }
         } else if (finished && !listening && stage < steps.lastIndex) {
-            Button({ stage++; play() }, Modifier.height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+            Button({ stage++; play() }, Modifier.height(52.dp), colors = ButtonDefaults.buttonColors()) {
                 Icon(Icons.Rounded.Speed, null); Spacer(Modifier.width(6.dp)); Text("${t("learnFaster")} · ${steps[stage + 1]} BPM", fontWeight = FontWeight.SemiBold)
             }
             OutlinedButton({ play() }, Modifier.height(52.dp)) { Icon(Icons.Rounded.Refresh, null); Spacer(Modifier.width(6.dp)); Text(t("learnAgain")) }
         } else {
-            Button({ if (complete) { complete = false; stage = 0 }; play() }, Modifier.height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+            Button({ if (complete) { complete = false; stage = 0 }; play() }, Modifier.height(52.dp), colors = ButtonDefaults.buttonColors()) {
                 Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp))
                 Text(if (complete) t("learnAgain") else "${t("learnStart")} · ${steps.getOrElse(stage) { 0 }} BPM", fontWeight = FontWeight.SemiBold)
             }
@@ -753,7 +753,7 @@ private fun PlayAlong(s: PlayAlongState, title: String, artist: String, youtube:
                         if (id == null) failed = true else { s.follow = true; s.id = id }
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = JustOrange),
+                colors = ButtonDefaults.buttonColors(),
             ) { Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(t("learnStart")) }
             if (failed) Text(t("noVideo"), color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }

@@ -300,7 +300,7 @@ fun BuddyScreen() {
                             m.options.forEach { (label, text) -> AssistChip({ send(text) }, { Text(label) }) }
                         }
                         is Msg.Go -> Row(Modifier.padding(start = 52.dp)) {
-                            Button({ nav.navigate(m.route) }, colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) { Text(m.label) }
+                            Button({ nav.navigate(m.route) }, colors = ButtonDefaults.buttonColors()) { Text(m.label) }
                         }
                     }
                 }
@@ -490,7 +490,7 @@ private fun DrillCard(m: Msg.Drill, name: (String) -> String, mem: BuddyMemory, 
                 mic == null -> {
                     if (best > 0) Muted(if (lang == "it") "Record: $best cambi al minuto" else "Record: $best changes a minute", small = true)
                     Spacer(Modifier.height(6.dp))
-                    Button(start, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                    Button(start, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors()) {
                         Icon(Icons.Rounded.Timer, null); Spacer(Modifier.width(8.dp)); Text(if (lang == "it") "Via! (60 secondi)" else "Go! (60 seconds)")
                     }
                 }

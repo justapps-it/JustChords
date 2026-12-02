@@ -131,7 +131,7 @@ fun HomeScreen() {
                 onClick = { nav.navigate("import") },
                 icon = { Icon(Icons.Rounded.Add, null) },
                 text = { Text(t("importBtn")) },
-                containerColor = JustOrange, contentColor = Color.White,
+                containerColor = Color.White, contentColor = Color.Black,
             )
         },
     ) { pad ->
