@@ -165,7 +165,7 @@ fun FindScreen(q0: String?, url: String?, hintTitle: String?, hintArtist: String
             info?.let { li ->
                 item { Column {
                     Row(Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AssistChip({}, { Text(if (li.kind == "spotify") "Spotify" else "YouTube") })
+                        JustAssist({}, { Text(if (li.kind == "spotify") "Spotify" else "YouTube") })
                         Spacer(Modifier.width(10.dp))
                         Text(li.title ?: "", fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false))
                         li.artist?.let { Text(" · $it", color = just.muted, maxLines = 1) }
@@ -205,8 +205,8 @@ fun FindScreen(q0: String?, url: String?, hintTitle: String?, hintArtist: String
                         Muted(t("fallbackHint"))
                         Spacer(Modifier.height(12.dp))
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            for (s in listOf("ug", "aes")) AssistChip({ browse(Sources.searchUrl(s, query)) }, { Text(SOURCE_NAME[s]!!) }, trailingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(16.dp)) })
-                            AssistChip(
+                            for (s in listOf("ug", "aes")) JustAssist({ browse(Sources.searchUrl(s, query)) }, { Text(SOURCE_NAME[s]!!) }, trailingIcon = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, Modifier.size(16.dp)) })
+                            JustAssist(
                                 { nav.navigate("import?title=${enc(hintTitle ?: query)}") }, { Text(t("paste")) },
                                 leadingIcon = { Icon(Icons.Rounded.ContentPaste, null, Modifier.size(16.dp)) },
                                 colors = AssistChipDefaults.assistChipColors(containerColor = just.orangeSoft),

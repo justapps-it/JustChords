@@ -1,5 +1,6 @@
 package it.justapps.justchords.ui
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -259,7 +260,7 @@ fun OnboardingScreen() {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (c in Learn.TEST_CHORDS) {
                                 val on = c in known
-                                FilterChip(on, { if (on) known.remove(c) else known.add(c) }, { Text(label(c), fontFamily = PlexMono, fontSize = 16.sp) }, colors = chipColors())
+                                FilterChip(on, { if (on) known.remove(c) else known.add(c) }, { Text(label(c), fontFamily = PlexMono, fontSize = 16.sp) }, colors = chipColors(), border = null, shape = CircleShape)
                             }
                         }
                     }

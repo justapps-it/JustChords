@@ -125,6 +125,7 @@ class ScreensTest {
     @Test fun lessonChord() { seed(); shot("lesson-chord", "lesson/c-em") }
     @Test fun songLearn() { shot("song-learn", "learnsong/${seed()}") }
     @Test fun onboarding() { seed(); shot("onboarding", "onboarding") }
+    @Test fun buddy() { seed(); shot("buddy", "buddy") }
     @Test fun welcome() {
         seed()
         app.settings.update { it.copy(welcomed = false) }

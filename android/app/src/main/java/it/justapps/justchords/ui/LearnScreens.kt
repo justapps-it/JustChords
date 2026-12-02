@@ -765,7 +765,7 @@ private fun FollowChip(s: PlayAlongState) {
     val t = rememberT()
     val times = s.times ?: return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FilterChip(s.follow, { s.follow = !s.follow }, { Text(t("followLyrics")) }, leadingIcon = { Icon(Icons.Rounded.Subtitles, null, Modifier.size(18.dp)) }, colors = chipColors())
+        FilterChip(s.follow, { s.follow = !s.follow }, { Text(t("followLyrics")) }, leadingIcon = { Icon(Icons.Rounded.Subtitles, null, Modifier.size(18.dp)) }, colors = chipColors(), border = null, shape = CircleShape)
         Spacer(Modifier.width(8.dp))
         Text(
             when {

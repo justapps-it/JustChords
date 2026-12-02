@@ -93,24 +93,22 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import it.justapps.ui.JustList
 
 @Composable
 fun ToolsScreen() {
     val t = rememberT()
     val nav = LocalNav.current
     Page(t("tools"), onBack = null) { pad ->
-        LazyVerticalGrid(
-            GridCells.Fixed(2), Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                .padding(start = 14.dp, end = 14.dp, top = pad.calculateTopPadding(), bottom = 24.dp),
         ) {
-            items(TOOLS) { tool ->
-                JustCard(Modifier.aspectRatio(1f), onClick = { nav.navigate(tool.route) }) {
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(just.orangeSoft), contentAlignment = Alignment.Center) {
-                        Icon(tool.icon, null, tint = JustOrange, modifier = Modifier.size(26.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text(t(tool.key), style = MaterialTheme.typography.titleMedium)
+            JustList {
+                TOOLS.forEach { tool ->
+                    row(t(tool.key), key = tool.route, icon = tool.icon, detail = "›") { nav.navigate(tool.route) }
                 }
             }
         }
@@ -426,11 +424,11 @@ fun DictionaryScreen() {
             item {
                 Eyebrow(t("root"), Modifier.padding(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (i in 0 until 12) FilterChip(i == root, { root = i }, { Text(Music.noteName(i, st.notation, i in setOf(1, 3, 8, 10))) }, colors = chipColors())
+                    for (i in 0 until 12) FilterChip(i == root, { root = i }, { Text(Music.noteName(i, st.notation, i in setOf(1, 3, 8, 10))) }, colors = chipColors(), border = null, shape = CircleShape)
                 }
                 Eyebrow(t("type"), Modifier.padding(4.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (x in QUALITIES) FilterChip(x == q, { q = x }, { Text(x.ifEmpty { "maj" }, fontFamily = PlexMono) }, colors = chipColors())
+                    for (x in QUALITIES) FilterChip(x == q, { q = x }, { Text(x.ifEmpty { "maj" }, fontFamily = PlexMono) }, colors = chipColors(), border = null, shape = CircleShape)
                 }
                 Spacer(Modifier.height(8.dp))
                 Segmented(listOf("guitar" to t("guitar"), "ukulele" to t("ukulele"), "piano" to t("piano")), st.instrument, { i -> a.settings.update { it.copy(instrument = i) } }, Modifier.fillMaxWidth())

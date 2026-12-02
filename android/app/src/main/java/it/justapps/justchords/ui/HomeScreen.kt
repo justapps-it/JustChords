@@ -18,6 +18,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.horizontalScroll
+import it.justapps.ui.JustTheme
+import it.justapps.ui.joinedShape
+import it.justapps.ui.justFrame
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -147,7 +152,7 @@ fun HomeScreen() {
                             Icon(Icons.AutoMirrored.Rounded.ArrowForward, null, Modifier.size(18.dp))
                         }
                         Spacer(Modifier.width(8.dp))
-                        AssistChip({ nav.navigate("import?title=${enc(q)}") }, { Text(t("paste")) }, leadingIcon = { Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp)) })
+                        JustAssist({ nav.navigate("import?title=${enc(q)}") }, { Text(t("paste")) }, leadingIcon = { Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp)) })
                     }
                     Muted(if (isLink(q)) t("linkHint") else t("findHint"), Modifier.padding(horizontal = 20.dp), small = true)
                 }
@@ -165,15 +170,15 @@ fun HomeScreen() {
             }
             if (lib.loaded && lib.songs.isEmpty()) item { EmptyLibrary() }
             if (lib.songs.isNotEmpty() && songs.isEmpty()) item { Muted(t("noResults"), Modifier.padding(horizontal = 20.dp)) }
-            items(songs, key = { it.id }) { s -> SongRow(s) { nav.navigate("song/${s.id}") } }
+            itemsIndexed(songs, key = { _, it -> it.id }) { i, s -> SongRow(s, i to songs.size) { nav.navigate("song/${s.id}") } }
             item {
                 SectionHeader(t("setlists"), Modifier.padding(start = 20.dp, end = 12.dp, top = 20.dp)) {
                     TextButton({ nav.navigate("importlist") }) { Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(t("importList")) }
                     TextButton({ newList = true }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text(t("newShort")) }
                 }
             }
-            items(lib.setlists, key = { "sl" + it.id }) { l ->
-                ListRow(l.name, "${l.songs.count { lib.song(it) != null || SongRef.isRef(it) }} ${t("songs")}", Icons.AutoMirrored.Rounded.QueueMusic) { nav.navigate("setlist/${l.id}") }
+            itemsIndexed(lib.setlists, key = { _, it -> "sl" + it.id }) { i, l ->
+                ListRow(l.name, "${l.songs.count { lib.song(it) != null || SongRef.isRef(it) }} ${t("songs")}", Icons.AutoMirrored.Rounded.QueueMusic, i to lib.setlists.size) { nav.navigate("setlist/${l.id}") }
             }
             item { Muted(t("privacy"), Modifier.padding(20.dp), small = true) }
         }
@@ -193,11 +198,15 @@ private fun Hero() {
     val t = rememberT()
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(30.dp).clip(RoundedCornerShape(9.dp)).background(JustOrange), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(18.dp))
-            }
+            JustChordsLogo(36.dp)
             Spacer(Modifier.width(10.dp))
-            Text("Just Chords", fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Medium, color = just.muted)); append("just "); pop()
+                    append("Chords")
+                },
+                fontWeight = FontWeight.Bold, fontSize = 19.sp, letterSpacing = (-0.3).sp,
+            )
         }
         Spacer(Modifier.height(18.dp))
         Text(t("tagline"), style = MaterialTheme.typography.headlineMedium)
@@ -217,7 +226,7 @@ fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String, 
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
         colors = TextFieldDefaults.colors(
-            focusedContainerColor = just.card, unfocusedContainerColor = just.card,
+            focusedContainerColor = JustTheme.piece, unfocusedContainerColor = JustTheme.piece,
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
         ),
     )
@@ -237,27 +246,36 @@ val TOOLS = listOf(
 private fun ToolsRow(modifier: Modifier = Modifier) {
     val t = rememberT()
     val nav = LocalNav.current
-    LazyRow(modifier, contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(TOOLS) { tool ->
-            JustCard(Modifier.width(132.dp), onClick = { nav.navigate(tool.route) }, padding = 14.dp) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(just.orangeSoft), contentAlignment = Alignment.Center) {
-                    Icon(tool.icon, null, tint = JustOrange, modifier = Modifier.size(20.dp))
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(t(tool.key), fontWeight = FontWeight.SemiBold, fontSize = 13.sp, maxLines = 2, lineHeight = 16.sp, overflow = TextOverflow.Ellipsis)
+    Row(
+        modifier.padding(horizontal = 14.dp).fillMaxWidth().justFrame()
+            .horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(7.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        TOOLS.forEachIndexed { i, tool ->
+            Column(
+                Modifier.width(96.dp).height(92.dp)
+                    .clip(joinedShape(first = i == 0, last = i == TOOLS.lastIndex))
+                    .background(JustTheme.piece)
+                    .clickable { nav.navigate(tool.route) }
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Icon(tool.icon, null, tint = JustOrange, modifier = Modifier.size(24.dp))
+                Text(t(tool.key), fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, lineHeight = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
             }
         }
     }
 }
 
 @Composable
-fun SongRow(s: Song, trailing: @Composable () -> Unit = {}, onClick: () -> Unit) {
+fun SongRow(s: Song, pos: Pair<Int, Int>? = null, trailing: @Composable () -> Unit = {}, onClick: () -> Unit) {
     val level = remember(s.chordpro) { SongLevels.of(s.chordpro) }
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        Modifier.joinedRow(pos).clickable(onClick = onClick).padding(horizontal = if (pos != null) 14.dp else 20.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(just.orangeSoft), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(just.orangeSoft), contentAlignment = Alignment.Center) {
             Text(s.title.take(1).uppercase().ifEmpty { "♪" }, color = JustOrange, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
         Spacer(Modifier.width(14.dp))
@@ -277,10 +295,10 @@ fun SongRow(s: Song, trailing: @Composable () -> Unit = {}, onClick: () -> Unit)
 }
 
 @Composable
-fun ListRow(title: String, sub: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = just.muted)
+fun ListRow(title: String, sub: String, icon: ImageVector, pos: Pair<Int, Int>? = null, onClick: () -> Unit) {
+    Row(Modifier.joinedRow(pos).clickable(onClick = onClick).padding(horizontal = if (pos != null) 14.dp else 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.1f)), contentAlignment = Alignment.Center) {
+            Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
