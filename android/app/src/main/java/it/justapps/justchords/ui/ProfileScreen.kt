@@ -234,7 +234,6 @@ fun ProfileScreen() {
                     Spacer(Modifier.height(12.dp))
                     SettingRow(t("language")) { Segmented(listOf("it" to "Italiano", "en" to "English"), st.lang, { l -> a.settings.update { it.copy(lang = l) } }) }
                     SettingRow(t("notation")) { Segmented(listOf(Notation.IT to "Do Re Mi", Notation.EN to "C D E"), st.notation, { n -> a.settings.update { it.copy(notation = n) } }) }
-                    SettingRow(t("theme")) { Segmented(listOf("auto" to "Auto", "light" to "☀", "dark" to "☾"), st.theme, { th -> a.settings.update { it.copy(theme = th) } }) }
                     SettingRow(t("lefty")) { Switch(st.lefty, { v -> a.settings.update { it.copy(lefty = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = JustOrange)) }
                 }
             }

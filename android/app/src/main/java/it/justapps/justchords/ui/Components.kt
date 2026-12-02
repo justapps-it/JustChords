@@ -1,6 +1,28 @@
 package it.justapps.justchords.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.lerp
+import androidx.compose.ui.unit.max
+import it.justapps.ui.JustIcons
+import it.justapps.ui.JustTheme
+import it.justapps.ui.justFrame
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -119,8 +141,10 @@ fun Eyebrow(text: String, modifier: Modifier = Modifier, color: Color = just.mut
     Text(text.uppercase(), modifier, color = color, fontFamily = PlexMono, fontWeight = FontWeight.Medium, fontSize = 11.sp, letterSpacing = 0.8.sp)
 }
 
-/** A page with a large collapsing title and a back arrow. */
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * A page in the Just UI style: a large free title that closes into a frame when the content
+ * scrolls, back button as a round piece on the left, actions on the right.
+ */
 @Composable
 fun Page(
     title: String,
@@ -130,30 +154,89 @@ fun Page(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val nav = LocalNav.current
-    val behavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    val density = LocalDensity.current
+    var offset by remember { mutableFloatStateOf(0f) }
+    val connection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                offset = (offset - consumed.y).coerceAtLeast(0f)
+                if (available.y > 0f) offset = 0f // pulled past the top
+                return Offset.Zero
+            }
+        }
+    }
+    val scrolled = offset > with(density) { 24.dp.toPx() }
+    val back: (() -> Unit)? = onBack?.let { { if (nav.previousBackStackEntry != null) nav.popBackStack() else nav.navigate("home") } }
     Scaffold(
-        Modifier.fillMaxSize().nestedScroll(behavior.nestedScrollConnection),
+        Modifier.fillMaxSize().nestedScroll(connection),
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
         floatingActionButton = floating,
         topBar = {
-            LargeTopAppBar(
-                title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton({ if (nav.previousBackStackEntry != null) nav.popBackStack() else nav.navigate("home") }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, null)
-                        }
-                    }
-                },
-                actions = actions,
-                windowInsets = WindowInsets(0),
-                colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
-                scrollBehavior = behavior,
-            )
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(0f to just.bg, 0.6f to just.bg, 1f to Color.Transparent))
+                    .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 10.dp),
+            ) { PageBar(title, framed = scrolled, onBack = back, actions = actions) }
         },
         content = content,
     )
+}
+
+/** The Just UI app bar with a free slot for actions (icon buttons). */
+@Composable
+fun PageBar(title: String, framed: Boolean, onBack: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}) {
+    val closed = framed || onBack != null
+    val t by animateFloatAsState(if (closed) 1f else 0f, JustTheme.ease(500), label = "appbar")
+    var actionsWidth by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    BoxWithConstraints(Modifier.fillMaxWidth().height(70.dp)) {
+        val aw = with(density) { actionsWidth.toDp() }.let { if (it > 0.dp) it + 14.dp else 0.dp }
+        if (aw > 0.dp || t > 0f) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .width(lerp(aw, maxWidth, t))
+                    .height(70.dp)
+                    .justFrame(),
+            )
+        }
+        if (onBack != null || t > 0f) {
+            Box(
+                Modifier
+                    .padding(7.dp)
+                    .size(56.dp)
+                    .graphicsLayer { scaleX = 0.5f + 0.5f * t; scaleY = scaleX; alpha = if (onBack != null) t else 0f }
+                    .clip(CircleShape)
+                    .background(JustTheme.active)
+                    .then(if (onBack != null) Modifier.clickable(onClick = onBack) else Modifier),
+                contentAlignment = Alignment.Center,
+            ) { if (onBack != null) Icon(JustIcons.ChevronLeft, "Back", Modifier.size(22.dp), tint = Color.White) }
+        }
+        val start = lerp(8.dp, if (onBack != null) 76.dp else 22.dp, t)
+        val room = maxWidth - aw - start - 8.dp
+        Box(
+            Modifier
+                .offset(x = start)
+                .width(max(0.dp, room * (1f + t)))
+                .height(70.dp)
+                .graphicsLayer {
+                    transformOrigin = TransformOrigin(0f, 0.5f)
+                    scaleX = 1f - 0.5f * t
+                    scaleY = scaleX
+                }
+                .semantics { heading() },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(title, fontSize = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1.1).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
+        }
+        Row(
+            Modifier.align(Alignment.CenterEnd).padding(end = 7.dp).onSizeChanged { actionsWidth = it.width },
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

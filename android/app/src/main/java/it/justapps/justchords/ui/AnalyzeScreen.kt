@@ -336,7 +336,7 @@ fun AnalyzeScreen(url0: String?, file0: String?) {
             if (live == null && stage == null && result == null) item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (video != null && direct) {
-                        Button(::startDirect, Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                        Button(::startDirect, Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors()) {
                             Icon(Icons.Rounded.AutoAwesome, null); Spacer(Modifier.width(8.dp)); Text(t("analyzeDirect"), fontWeight = FontWeight.SemiBold)
                         }
                         Muted(t("analyzeDirectHint"), small = true)
@@ -345,7 +345,7 @@ fun AnalyzeScreen(url0: String?, file0: String?) {
                         // Fallback: hear the video while it plays (MediaProjection playback capture).
                         val primary = !direct || directFailed
                         if (primary) {
-                            Button({ withAudio(::startCapture) }, Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                            Button({ withAudio(::startCapture) }, Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors()) {
                                 Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text(t("analyzePlay"), fontWeight = FontWeight.SemiBold)
                             }
                         } else {
@@ -382,7 +382,7 @@ fun AnalyzeScreen(url0: String?, file0: String?) {
                     if (heard.isNotEmpty()) Text(heard.joinToString("  ") { label(it) }, color = just.muted, fontFamily = PlexMono, fontSize = 14.sp, maxLines = 2)
                     if (seconds > 6 && loudest < 0.01f) Text(t("analyzeSilent"), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 6.dp))
                     Spacer(Modifier.height(12.dp))
-                    Button(::stopListening, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                    Button(::stopListening, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors()) {
                         Icon(Icons.Rounded.Stop, null); Spacer(Modifier.width(8.dp)); Text(t("analyzeStop"), fontWeight = FontWeight.SemiBold)
                     }
                 }
@@ -416,7 +416,7 @@ fun AnalyzeScreen(url0: String?, file0: String?) {
                         Button({
                             val s = a.library.saveSong(cp) { it.copy(source = url.ifBlank { null }, youtube = video?.takeIf { v -> v.platform == "youtube" }?.id) }
                             nav.navigate("song/${s.id}") { popUpTo("home") }
-                        }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) { Text(t("saveToLibrary"), fontWeight = FontWeight.SemiBold) }
+                        }, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors()) { Text(t("saveToLibrary"), fontWeight = FontWeight.SemiBold) }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton({ result = null; err = "" }, Modifier.weight(1f)) { Icon(Icons.Rounded.Refresh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(t("analyzeAgain")) }
                             if (title.isNotBlank()) OutlinedButton({ nav.navigate("find?q=${enc("$title $artist".trim())}" + (video?.takeIf { it.platform == "youtube" }?.let { "&yt=${it.id}" } ?: "")) }, Modifier.weight(1f)) {

@@ -1,6 +1,5 @@
 package it.justapps.justchords.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -49,9 +48,10 @@ private val LightJust = JustColors(
     line = Color(0x14000000), soft = Color(0x0A000000), orangeSoft = Color(0x1AFF5A1F), danger = Color(0xFFD70015), ok = Color(0xFF1F8F4E),
     level1 = Color(0xFF1F8F4E), level2 = Color(0xFFC77700), level3 = Color(0xFFD70015),
 )
+// Just UI (justapps-it/justUi): dark, monochrome surfaces, white pills.
 private val DarkJust = JustColors(
-    bg = Color(0xFF0F0F10), card = Color(0xFF1C1C1E), text = Color(0xFFF5F5F7), muted = Color(0xFFA1A1A6),
-    line = Color(0x1AFFFFFF), soft = Color(0x0DFFFFFF), orangeSoft = Color(0x29FF5A1F), danger = Color(0xFFFF6961), ok = Color(0xFF30D158),
+    bg = Color(0xFF0C0C0F), card = Color(0xFF1A1A1F), text = Color.White, muted = Color(0xA6FFFFFF),
+    line = Color(0x1AFFFFFF), soft = Color(0xFF26262C), orangeSoft = Color(0x29FF5A1F), danger = Color(0xFFFF8F8F), ok = Color(0xFF30D158),
     level1 = Color(0xFF30D158), level2 = Color(0xFFFFB340), level3 = Color(0xFFFF6961),
 )
 
@@ -81,12 +81,13 @@ val PlexMono = FontFamily(Font(R.font.plex_mono, FontWeight.Normal), Font(R.font
 
 private fun scheme(dark: Boolean, j: JustColors): ColorScheme = if (dark) {
     darkColorScheme(
-        primary = JustOrange, onPrimary = Color.White, primaryContainer = Color(0xFF4A1A08), onPrimaryContainer = Color(0xFFFFDBCF),
-        secondary = Color(0xFFE7BDB0), onSecondary = Color(0xFF442A21), secondaryContainer = Color(0xFF2C2C2E), onSecondaryContainer = j.text,
-        background = j.bg, onBackground = j.text, surface = j.bg, onSurface = j.text, surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = j.muted,
-        surfaceContainerLowest = Color(0xFF0A0A0B), surfaceContainerLow = Color(0xFF161618), surfaceContainer = j.card,
-        surfaceContainerHigh = Color(0xFF242426), surfaceContainerHighest = Color(0xFF2C2C2E),
-        outline = Color(0x33FFFFFF), outlineVariant = j.line, error = j.danger, onError = Color.Black,
+        primary = Color.White, onPrimary = Color.Black, primaryContainer = Color(0xFF4A4A53), onPrimaryContainer = Color.White,
+        secondary = Color.White, onSecondary = Color.Black, secondaryContainer = Color(0xFF4A4A53), onSecondaryContainer = j.text,
+        tertiary = JustOrange, onTertiary = Color.White,
+        background = j.bg, onBackground = j.text, surface = j.bg, onSurface = j.text, surfaceVariant = Color(0xFF26262C), onSurfaceVariant = j.muted,
+        surfaceContainerLowest = Color(0xFF0C0C0F), surfaceContainerLow = Color(0xFF141418), surfaceContainer = j.card,
+        surfaceContainerHigh = Color(0xFF202026), surfaceContainerHighest = Color(0xFF26262C),
+        outline = Color(0x33FFFFFF), outlineVariant = j.line, error = j.danger, onError = Color(0xFF2A0000),
     )
 } else {
     lightColorScheme(
@@ -114,19 +115,18 @@ private fun typography(): Typography {
 
 private val JustShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(24.dp), extraLarge = RoundedCornerShape(32.dp),
+    large = RoundedCornerShape(28.dp), extraLarge = RoundedCornerShape(35.dp),
 )
 
 @Composable
 fun JustTheme(theme: String = "auto", content: @Composable () -> Unit) {
-    val dark = when (theme) {
-        "dark" -> true
-        "light" -> false
-        else -> isSystemInDarkTheme()
-    }
+    // Just UI is dark only: the old light/auto setting no longer applies.
+    val dark = true
     val j = if (dark) DarkJust else LightJust
     CompositionLocalProvider(LocalJust provides j) {
-        MaterialTheme(colorScheme = scheme(dark, j), typography = typography(), shapes = JustShapes, content = content)
+        MaterialTheme(colorScheme = scheme(dark, j), typography = typography(), shapes = JustShapes) {
+            it.justapps.ui.JustUi(Inter, content)
+        }
     }
 }
 

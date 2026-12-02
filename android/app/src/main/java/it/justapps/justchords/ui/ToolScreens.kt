@@ -136,7 +136,7 @@ internal fun rememberMic(onDenied: () -> Unit): Pair<Mic?, () -> Unit> {
 @Composable
 internal fun MicButton(onClick: () -> Unit) {
     val t = rememberT()
-    Button(onClick, Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+    Button(onClick, Modifier.fillMaxWidth().height(56.dp), colors = ButtonDefaults.buttonColors()) {
         Icon(Icons.Rounded.Mic, null)
         Spacer(Modifier.width(8.dp))
         Text(t("micStart"), fontWeight = FontWeight.SemiBold)
@@ -319,7 +319,7 @@ fun MetronomeScreen() {
             Row(Modifier.fillMaxWidth().padding(bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     { if (running) { m.stop(); running = false } else { m.start(); running = true } },
-                    Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange),
+                    Modifier.weight(1f).height(60.dp), colors = ButtonDefaults.buttonColors(),
                 ) {
                     Icon(if (running) Icons.Rounded.Stop else Icons.Rounded.PlayArrow, null)
                     Spacer(Modifier.width(8.dp))

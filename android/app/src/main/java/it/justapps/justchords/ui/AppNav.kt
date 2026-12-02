@@ -27,12 +27,15 @@ import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.layout.padding
+import it.justapps.ui.JustTab
+import it.justapps.ui.JustTabBar
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -104,32 +107,30 @@ fun JustChordsRoot(startRoute: String?, onRouteConsumed: () -> Unit) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
                 Box(Modifier.weight(1f).imePadding()) { Routes(nav) }
                 AnimatedVisibility(route in TAB_ROUTES, enter = slideInVertically { it }, exit = slideOutVertically { it }) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer, windowInsets = WindowInsets(0)) {
-                        for (tab in tabs) {
-                            val on = route == tab.route
-                            NavigationBarItem(
-                                selected = on,
-                                onClick = {
-                                    if (!on) nav.navigate(tab.route) {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    // Signed in: my photo instead of the generic profile icon.
-                                    if (tab.picture != null) {
-                                        AsyncImage(
-                                            tab.picture, null,
-                                            Modifier.size(26.dp).clip(CircleShape).then(if (on) Modifier.border(2.dp, JustOrange, CircleShape) else Modifier),
-                                            contentScale = ContentScale.Crop,
-                                        )
-                                    } else Icon(if (on) tab.selected else tab.icon, null)
-                                },
-                                label = { Text(tab.label, fontSize = 12.sp, maxLines = 1) },
-                                colors = NavigationBarItemDefaults.colors(indicatorColor = just.orangeSoft, selectedIconColor = JustOrange, selectedTextColor = JustOrange),
-                            )
-                        }
+                    var searching by remember { mutableStateOf(false) }
+                    var query by remember { mutableStateOf("") }
+                    Box(Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 12.dp)) {
+                        JustTabBar(
+                            tabs = tabs.map { JustTab(it.route, it.label, it.icon, it.selected) },
+                            selected = route ?: "home",
+                            onSelect = { r ->
+                                if (r != route) nav.navigate(r) {
+                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            searching = searching,
+                            onSearchingChange = { searching = it; if (!it) query = "" },
+                            query = query,
+                            onQueryChange = { query = it },
+                            onSearch = { q ->
+                                if (q.isNotBlank()) nav.navigate("find?q=${enc(q.trim())}")
+                                searching = false
+                                query = ""
+                            },
+                            placeholder = t("search"),
+                        )
                     }
                 }
             }

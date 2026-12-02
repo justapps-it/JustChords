@@ -194,7 +194,7 @@ fun ImportScreen(title0: String?, text0: String?, audio: Boolean) {
                             nav.navigate("song/${s.id}") { popUpTo("home") }
                         },
                         Modifier.fillMaxWidth().height(52.dp), enabled = finalCp.isNotEmpty(),
-                        colors = ButtonDefaults.buttonColors(containerColor = JustOrange),
+                        colors = ButtonDefaults.buttonColors(),
                     ) { Text(t("save"), fontWeight = FontWeight.SemiBold) }
                     Spacer(Modifier.height(8.dp))
                     Muted(t("sourceNote"), small = true)
@@ -274,7 +274,7 @@ fun SetlistScreen(id: String) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = pad.calculateTopPadding(), bottom = 40.dp)) {
             item {
                 Row(Modifier.padding(horizontal = 20.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button({ nav.navigate("stage/${list.id}/0") }, enabled = list.songs.any { lib.song(it) != null }, colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                    Button({ nav.navigate("stage/${list.id}/0") }, enabled = list.songs.any { lib.song(it) != null }, colors = ButtonDefaults.buttonColors()) {
                         Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(6.dp)); Text(t("play"))
                     }
                     OutlinedButton({ adding = !adding }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text(t("addSongs")) }

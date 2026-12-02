@@ -105,7 +105,7 @@ fun ImportListScreen(start: String?) {
                         },
                     )
                     Spacer(Modifier.height(8.dp))
-                    Button({ load(link) }, Modifier.fillMaxWidth(), enabled = !busy && link.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+                    Button({ load(link) }, Modifier.fillMaxWidth(), enabled = !busy && link.isNotBlank(), colors = ButtonDefaults.buttonColors()) {
                         if (busy) { CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(8.dp)) }
                         Text(t(if (busy) "importListLoading" else "importListLoad"))
                     }
@@ -119,7 +119,7 @@ fun ImportListScreen(start: String?) {
                         Text(p.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         Muted("${p.songs.size} · ${p.source}", small = true)
                         Spacer(Modifier.height(10.dp))
-                        Button({ create(p) }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) { Text(t("importListCreate")) }
+                        Button({ create(p) }, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors()) { Text(t("importListCreate")) }
                     }
                 }
                 items(p.songs) { s -> RefRow(s, busy = false, trailing = {}) {} }

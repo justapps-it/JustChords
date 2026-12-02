@@ -135,7 +135,7 @@ fun EmailLogin(consent: Boolean, onDone: (Boolean) -> Unit) {
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             supportingText = if (register) ({ Text(t("passwordHint")) }) else null,
         )
-        Button(::go, Modifier.fillMaxWidth().height(52.dp), enabled = ok && !busy, colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) {
+        Button(::go, Modifier.fillMaxWidth().height(52.dp), enabled = ok && !busy, colors = ButtonDefaults.buttonColors()) {
             Text(if (register) t("createAccount") else t("signIn"), fontWeight = FontWeight.SemiBold)
         }
         if (register && !consent) Muted(t("consentNeeded"), small = true)
@@ -301,9 +301,9 @@ fun OnboardingScreen() {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (step < 4) {
                     OutlinedButton({ if (step == 0) years = null; next() }, Modifier.weight(1f).height(52.dp)) { Text(t("skip")) }
-                    Button(::next, Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) { Text(t("continue"), fontWeight = FontWeight.SemiBold) }
+                    Button(::next, Modifier.weight(1f).height(52.dp), colors = ButtonDefaults.buttonColors()) { Text(t("continue"), fontWeight = FontWeight.SemiBold) }
                 } else {
-                    Button(::finish, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(containerColor = JustOrange)) { Text(t("letsGo"), fontWeight = FontWeight.SemiBold) }
+                    Button(::finish, Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors()) { Text(t("letsGo"), fontWeight = FontWeight.SemiBold) }
                 }
             }
         }
