@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.max
 import it.justapps.ui.JustIcons
 import it.justapps.ui.JustTheme
 import it.justapps.ui.justFrame
+import it.justapps.ui.joinedShape
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,7 +116,7 @@ fun LevelBadge(level: Int, modifier: Modifier = Modifier) {
 /** The big rounded card of justapps.it. */
 @Composable
 fun JustCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding: Dp = 20.dp, content: @Composable ColumnScope.() -> Unit) {
-    val shape = MaterialTheme.shapes.large
+    val shape = RoundedCornerShape(28.dp)
     val inner: @Composable () -> Unit = { Column(Modifier.padding(padding), content = content) }
     if (onClick != null) {
         Surface(onClick, modifier.border(1.dp, just.line, shape), shape = shape, color = just.card, content = inner)
@@ -239,21 +241,55 @@ fun PageBar(title: String, framed: Boolean, onBack: (() -> Unit)?, actions: @Com
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** A choice between joined pieces, Just UI style: the chosen one is a white piece. */
 @Composable
 fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    SingleChoiceSegmentedButtonRow(modifier) {
+    Row(modifier.height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         options.forEachIndexed { i, (v, label) ->
-            SegmentedButton(
-                selected = v == selected,
-                onClick = { onSelect(v) },
-                shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                icon = {},
-                label = { Text(label, maxLines = 1, fontSize = 13.sp) },
-            )
+            val on = v == selected
+            val fill by androidx.compose.animation.animateColorAsState(if (on) Color.White else JustTheme.piece, JustTheme.ease(250), label = "seg")
+            Box(
+                Modifier.weight(1f).fillMaxHeight()
+                    .clip(joinedShape(first = i == 0, last = i == options.lastIndex, outer = 22.dp, inner = 6.dp))
+                    .background(fill)
+                    .clickable { onSelect(v) }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(label, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.Black else Color.White, overflow = TextOverflow.Ellipsis) }
         }
+    }
+}
+
+/** A row that is one piece of a joined block: [pos] is (index, count); null keeps a plain row. */
+fun Modifier.joinedRow(pos: Pair<Int, Int>?): Modifier {
+    if (pos == null) return this.fillMaxWidth()
+    val (i, n) = pos
+    return this.padding(horizontal = 14.dp).padding(top = if (i == 0) 0.dp else 3.dp).fillMaxWidth()
+        .clip(joinedShape(first = i == 0, last = i == n - 1, outer = 24.dp, inner = 6.dp, vertical = true))
+        .background(JustTheme.piece)
+}
+
+/** The just Chords symbol on its ink tile. */
+@Composable
+fun JustChordsLogo(size: Dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.3f)).background(Color(0xFF141414)).border(1.dp, just.line, RoundedCornerShape(size * 0.3f)), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(it.justapps.justchords.R.drawable.just_chords_symbol), "just Chords", Modifier.size(size * 0.56f))
     }
 }
 
 @Composable
 fun Dot(color: Color, size: Dp = 8.dp) = Box(Modifier.size(size).clip(CircleShape).background(color))
+
+/** AssistChip nello stile Just: pezzo pieno, pillola, niente bordo. */
+@Composable
+fun JustAssist(
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    trailingIcon: (@Composable () -> Unit)? = null,
+    colors: androidx.compose.material3.ChipColors = androidx.compose.material3.AssistChipDefaults.assistChipColors(
+        containerColor = JustTheme.piece, labelColor = androidx.compose.ui.graphics.Color.White,
+        leadingIconContentColor = JustOrange, trailingIconContentColor = JustTheme.muted,
+    ),
+) = androidx.compose.material3.AssistChip(onClick, label, modifier, leadingIcon = leadingIcon, trailingIcon = trailingIcon, colors = colors, border = null, shape = CircleShape)

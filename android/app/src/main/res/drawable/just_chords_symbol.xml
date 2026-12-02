@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The just Chords symbol (same as the launcher icon), cropped for use inside the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="37.1" android:viewportHeight="37.1">
+    <group android:translateX="-35.45" android:translateY="-35.45">
+        <path
+        android:fillColor="#fff2efe6"
+        android:pathData="M50.03 35.45H57.97A1.55 1.55 0 0 1 59.52 37V44.95A1.55 1.55 0 0 1 57.97 46.49H50.03A1.55 1.55 0 0 1 48.48 44.95V37A1.55 1.55 0 0 1 50.03 35.45ZM63.05 35.45H71A1.55 1.55 0 0 1 72.55 37V37A9.49 9.49 0 0 1 63.05 46.49H63.05A1.55 1.55 0 0 1 61.51 44.95V37A1.55 1.55 0 0 1 63.05 35.45ZM50.03 48.48H57.97A1.55 1.55 0 0 1 59.52 50.03V57.97A1.55 1.55 0 0 1 57.97 59.52H50.03A1.55 1.55 0 0 1 48.48 57.97V50.03A1.55 1.55 0 0 1 50.03 48.48ZM50.03 61.51H57.97A1.55 1.55 0 0 1 59.52 63.05V71A1.55 1.55 0 0 1 57.97 72.55H50.03A1.55 1.55 0 0 1 48.48 71V63.05A1.55 1.55 0 0 1 50.03 61.51Z" />
+        <path
+        android:fillColor="#ffff5a1f"
+        android:pathData="M35.45 67.03A5.52 5.52 0 1 0 46.49 67.03A5.52 5.52 0 1 0 35.45 67.03Z" />
+    </group>
+</vector>

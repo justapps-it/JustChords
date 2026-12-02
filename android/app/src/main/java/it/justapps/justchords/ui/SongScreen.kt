@@ -253,10 +253,8 @@ fun SongScreen(song: Song, stage: Boolean, setlist: StageList?) {
             ),
         ) {
             if (!stage) {
-                TopAppBar(
-                    title = {},
-                    navigationIcon = { IconButton({ nav.popBackStack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, null) } },
-                    actions = {
+                Box(Modifier.padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 4.dp)) {
+                    PageBar("", framed = true, onBack = { nav.popBackStack() }, actions = {
                         IconButton({
                             if (!song.favorite) a.account.signal(Signal.FAVORITE, song.title, song.artist)
                             a.library.patchSong(song.id, sync = true) { it.copy(favorite = !it.favorite) }
@@ -286,10 +284,8 @@ fun SongScreen(song: Song, stage: Boolean, setlist: StageList?) {
                                 DropdownMenuItem({ Text(t("delete"), color = MaterialTheme.colorScheme.error) }, { menu = false; confirmDelete = true }, leadingIcon = { Icon(Icons.Rounded.Delete, null, tint = MaterialTheme.colorScheme.error) })
                             }
                         }
-                    },
-                    windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-                )
+                    })
+                }
             }
             Box(Modifier.weight(1f)) {
                 LazyColumn(
@@ -320,10 +316,10 @@ fun SongScreen(song: Song, stage: Boolean, setlist: StageList?) {
                     }
                     if (!stage) item(key = "toggles") {
                         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(simplify, { simplify = !simplify }, { Text(t("simplify")) }, colors = chipColors())
-                            FilterChip(st.notation == Notation.IT, { a.settings.update { s -> s.copy(notation = if (s.notation == Notation.IT) Notation.EN else Notation.IT) } }, { Text(if (st.notation == Notation.IT) "Do Re Mi" else "C D E") }, colors = chipColors())
+                            FilterChip(simplify, { simplify = !simplify }, { Text(t("simplify")) }, colors = chipColors(), border = null, shape = CircleShape)
+                            FilterChip(st.notation == Notation.IT, { a.settings.update { s -> s.copy(notation = if (s.notation == Notation.IT) Notation.EN else Notation.IT) } }, { Text(if (st.notation == Notation.IT) "Do Re Mi" else "C D E") }, colors = chipColors(), border = null, shape = CircleShape)
                             for (inst in listOf("guitar", "ukulele", "piano")) {
-                                FilterChip(st.instrument == inst, { a.settings.update { it.copy(instrument = inst) } }, { Text(t(inst)) }, colors = chipColors())
+                                FilterChip(st.instrument == inst, { a.settings.update { it.copy(instrument = inst) } }, { Text(t(inst)) }, colors = chipColors(), border = null, shape = CircleShape)
                             }
                         }
                     }
@@ -399,7 +395,10 @@ fun SongScreen(song: Song, stage: Boolean, setlist: StageList?) {
 private fun LocalContentColorOrDefault(): Color = androidx.compose.material3.LocalContentColor.current
 
 @Composable
-fun chipColors() = FilterChipDefaults.filterChipColors(selectedContainerColor = just.orangeSoft, selectedLabelColor = JustOrange)
+fun chipColors() = FilterChipDefaults.filterChipColors(
+    containerColor = it.justapps.ui.JustTheme.piece, labelColor = Color.White, iconColor = JustOrange,
+    selectedContainerColor = Color.White, selectedLabelColor = Color.Black, selectedLeadingIconColor = Color.Black,
+)
 
 @Composable
 private fun MetaPill(text: String, accent: Boolean = false) {

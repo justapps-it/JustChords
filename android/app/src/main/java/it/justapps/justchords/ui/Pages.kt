@@ -167,9 +167,9 @@ fun ImportScreen(title0: String?, text0: String?, audio: Boolean) {
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AssistChip({ clipboardText(ctx)?.let { raw = it } }, { Text(t("pasteFromClipboard")) }, leadingIcon = { Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp)) })
-                        AssistChip({ pickFile.launch(arrayOf("text/*", "application/octet-stream", "audio/*")) }, { Text(t("openFile")) }, leadingIcon = { Icon(Icons.Rounded.Description, null, Modifier.size(18.dp)) })
-                        AssistChip({ pickAudio.launch(arrayOf("audio/*", "video/*")) }, { Text(t("fromAudio")) }, leadingIcon = { Icon(Icons.Rounded.Headphones, null, Modifier.size(18.dp)) })
+                        JustAssist({ clipboardText(ctx)?.let { raw = it } }, { Text(t("pasteFromClipboard")) }, leadingIcon = { Icon(Icons.Rounded.ContentPaste, null, Modifier.size(18.dp)) })
+                        JustAssist({ pickFile.launch(arrayOf("text/*", "application/octet-stream", "audio/*")) }, { Text(t("openFile")) }, leadingIcon = { Icon(Icons.Rounded.Description, null, Modifier.size(18.dp)) })
+                        JustAssist({ pickAudio.launch(arrayOf("audio/*", "video/*")) }, { Text(t("fromAudio")) }, leadingIcon = { Icon(Icons.Rounded.Headphones, null, Modifier.size(18.dp)) })
                     }
                     progress?.let {
                         Spacer(Modifier.height(12.dp))

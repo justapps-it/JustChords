@@ -62,6 +62,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -297,7 +299,7 @@ fun BuddyScreen() {
                         is Msg.Rhythm -> RhythmCard(m) { nav.navigate("metronome") }
                         is Msg.Plan -> PlanCard(m, ::name, lang, onLesson = { nav.navigate("lesson/${enc(it)}") }, onSong = { nav.navigate("learnsong/$it") }, onDrill = { answer(Buddy.Topic.SWITCH, null) })
                         is Msg.Choices -> FlowRow(Modifier.padding(start = 52.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            m.options.forEach { (label, text) -> AssistChip({ send(text) }, { Text(label) }) }
+                            m.options.forEach { (label, text) -> JustAssist({ send(text) }, { Text(label) }) }
                         }
                         is Msg.Go -> Row(Modifier.padding(start = 52.dp)) {
                             Button({ nav.navigate(m.route) }, colors = ButtonDefaults.buttonColors()) { Text(m.label) }
@@ -306,7 +308,7 @@ fun BuddyScreen() {
                 }
             }
             LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(QUICK) { q -> AssistChip({ send(l(q)) }, { Text(l(q)) }) }
+                items(QUICK) { q -> JustAssist({ send(l(q)) }, { Text(l(q)) }) }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
@@ -324,49 +326,91 @@ fun BuddyScreen() {
 
 // ------------------------------------------------------------------ the buddy
 
-/** Buddy: a guitar pick with a face. It blinks, and bounces when it talks. */
+/**
+ * Buddy: a guitar pick drawn in pixels, each pixel a rounded square like the just symbols.
+ * It blinks, looks around, and bounces with its mouth open when it talks.
+ */
+private val BUDDY = listOf(
+    ".XXXXXXX.",
+    "XXXXXXXXX",
+    "XXXXXXXXX",
+    "XXXXXXXXX",
+    "XXXXXXXXX",
+    "XXXXXXXXX",
+    ".XXXXXXX.",
+    "..XXXXX..",
+    "...XXX...",
+    "....X....",
+)
+
 @Composable
 fun BuddyFace(size: Dp, talk: Int = 0, modifier: Modifier = Modifier) {
     val inf = rememberInfiniteTransition(label = "buddy")
     val blink by inf.animateFloat(
-        1f, 1f,
-        infiniteRepeatable(keyframes { durationMillis = 4200; 1f at 3900; 0.1f at 4000; 1f at 4100 }, RepeatMode.Restart), label = "blink",
+        0f, 0f,
+        infiniteRepeatable(keyframes { durationMillis = 4200; 0f at 3880; 1f at 3900; 1f at 4060; 0f at 4080 }, RepeatMode.Restart), label = "blink",
     )
-    val bob by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "bob")
+    val bob by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "bob")
     var hop by remember { mutableStateOf(0f) }
+    var open by remember { mutableStateOf(false) }
     LaunchedEffect(talk) {
-        if (talk > 0) for (k in 0..12) { hop = kotlin.math.sin(k / 12f * Math.PI.toFloat() * 2).let { kotlin.math.abs(it) }; delay(30) }
+        if (talk > 0) for (k in 0..12) {
+            hop = kotlin.math.abs(kotlin.math.sin(k / 12f * Math.PI.toFloat() * 2))
+            open = k % 4 < 2
+            delay(40)
+        }
         hop = 0f
+        open = false
     }
     Canvas(modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        val dy = -h * 0.04f * bob - h * 0.08f * hop
-        // Body: a rounded pick, wide on top, point at the bottom.
-        val body = Path().apply {
-            moveTo(w * 0.5f, h * 0.97f + dy)
-            cubicTo(w * 0.2f, h * 0.78f + dy, w * 0.02f, h * 0.5f + dy, w * 0.06f, h * 0.28f + dy)
-            cubicTo(w * 0.1f, h * 0.08f + dy, w * 0.3f, h * 0.04f + dy, w * 0.5f, h * 0.04f + dy)
-            cubicTo(w * 0.7f, h * 0.04f + dy, w * 0.9f, h * 0.08f + dy, w * 0.94f, h * 0.28f + dy)
-            cubicTo(w * 0.98f, h * 0.5f + dy, w * 0.8f, h * 0.78f + dy, w * 0.5f, h * 0.97f + dy)
-            close()
+        val cols = BUDDY[0].length
+        val rows = BUDDY.size + 1 // room to bounce
+        val cell = minOf(this.size.width / cols, this.size.height / rows)
+        val ox = (this.size.width - cell * cols) / 2
+        val dy = cell * (1f - 0.4f * bob - 0.9f * hop)
+        val gap = cell * 0.12f
+        val r = CornerRadius(cell * 0.38f)
+        val ink = Color(0xFF141414)
+        fun px(x: Float, y: Float, c: Color, wide: Float = 1f, tall: Float = 1f) = drawRoundRect(
+            c, Offset(ox + x * cell + gap / 2, dy + y * cell + gap / 2), Size(cell * wide - gap, cell * tall - gap), r,
+        )
+        // Body: one solid stepped shape; only the outer corners of each step are rounded.
+        fun on(x: Int, y: Int) = BUDDY.getOrNull(y)?.getOrNull(x) == 'X'
+        val body = Path()
+        val k = cell * 0.42f
+        BUDDY.forEachIndexed { y, line ->
+            line.forEachIndexed { x, ch ->
+                if (ch != 'X') return@forEachIndexed
+                fun c(dx: Int, dy2: Int) = if (!on(x + dx, y) && !on(x, y + dy2)) CornerRadius(k) else CornerRadius.Zero
+                body.addRoundRect(
+                    RoundRect(
+                        Rect(Offset(ox + x * cell - 0.5f, dy + y * cell - 0.5f), Size(cell + 1f, cell + 1f)),
+                        topLeft = c(-1, -1), topRight = c(1, -1), bottomRight = c(1, 1), bottomLeft = c(-1, 1),
+                    ),
+                )
+            }
         }
-        drawPath(body, Brush.verticalGradient(listOf(Color(0xFFFF8A4C), JustOrange, Color(0xFFE0400F)), startY = dy, endY = h + dy))
-        // Shine.
-        drawOval(Color.White.copy(alpha = 0.28f), Offset(w * 0.18f, h * 0.12f + dy), Size(w * 0.22f, h * 0.1f))
-        // Eyes.
-        for (x in listOf(0.34f, 0.66f)) {
-            val eh = h * 0.17f * blink
-            drawOval(Color.White, Offset(w * x - w * 0.085f, h * 0.36f + dy - eh / 2), Size(w * 0.17f, eh))
-            if (blink > 0.4f) drawCircle(Color(0xFF231A14), w * 0.05f, Offset(w * x + w * 0.015f, h * 0.37f + dy))
+        drawPath(body, Brush.verticalGradient(listOf(Color(0xFFFF7A3D), JustOrange, Color(0xFFE8480F)), startY = dy, endY = dy + cell * BUDDY.size))
+        px(1f, 1f, Color.White.copy(alpha = 0.35f)) // shine
+        // Eyes: two tall ink pieces with a cream glint; a short line when blinking.
+        for (ex in listOf(2f, 6f)) {
+            if (blink > 0.5f) px(ex, 3.2f, ink, tall = 0.6f)
+            else {
+                px(ex, 2f, ink, tall = 2f)
+                drawCircle(Color(0xFFF2EFE6), cell * 0.14f, Offset(ox + (ex + 0.62f) * cell, dy + 2.4f * cell))
+            }
         }
-        // Cheeks and smile.
-        for (x in listOf(0.22f, 0.78f)) drawCircle(Color(0xFFFFB199).copy(alpha = 0.7f), w * 0.045f, Offset(w * x, h * 0.53f + dy))
-        val smile = Path().apply {
-            moveTo(w * 0.38f, h * 0.53f + dy)
-            quadraticBezierTo(w * 0.5f, h * (0.64f + 0.04f * hop) + dy, w * 0.62f, h * 0.53f + dy)
+        // Cheeks.
+        px(1f, 4f, Color(0xFFFFA27A))
+        px(7f, 4f, Color(0xFFFFA27A))
+        // Mouth: a small smile, open while talking.
+        if (open) {
+            px(3f, 4f, ink, wide = 3f, tall = 1.6f)
+        } else {
+            px(3f, 4f, ink, tall = 0.7f)
+            px(5f, 4f, ink, tall = 0.7f)
+            px(3.5f, 4.45f, ink, wide = 2f, tall = 0.7f)
         }
-        drawPath(smile, Color(0xFF231A14), style = Stroke(w * 0.035f, cap = StrokeCap.Round))
     }
 }
 
@@ -397,9 +441,9 @@ private fun Bubble(text: String, mine: Boolean, showFace: Boolean, talk: Int) {
         Box(
             Modifier.widthIn(max = 300.dp)
                 .clip(RoundedCornerShape(topStart = if (mine) 18.dp else 4.dp, topEnd = if (mine) 4.dp else 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
-                .background(if (mine) JustOrange else MaterialTheme.colorScheme.surfaceContainerHigh)
+                .background(if (mine) Color.White else MaterialTheme.colorScheme.surfaceContainerHighest)
                 .padding(horizontal = 14.dp, vertical = 10.dp),
-        ) { Text(text, color = if (mine) Color.White else MaterialTheme.colorScheme.onSurface, fontSize = 15.sp) }
+        ) { Text(text, color = if (mine) Color.Black else MaterialTheme.colorScheme.onSurface, fontSize = 15.sp) }
     }
 }
 

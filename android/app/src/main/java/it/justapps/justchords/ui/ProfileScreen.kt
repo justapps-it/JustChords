@@ -1,5 +1,6 @@
 package it.justapps.justchords.ui
 
+import it.justapps.ui.JustSettingRow
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -198,7 +199,7 @@ fun ProfileScreen() {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (g in Taste.GENRES) {
                             val on = g.id in p.genres
-                            FilterChip(on, { a.account.setProfile(p.copy(genres = if (on) p.genres - g.id else p.genres + g.id)) }, { Text(if (st.lang == "it") g.it else g.en) }, colors = chipColors())
+                            FilterChip(on, { a.account.setProfile(p.copy(genres = if (on) p.genres - g.id else p.genres + g.id)) }, { Text(if (st.lang == "it") g.it else g.en) }, colors = chipColors(), border = null, shape = CircleShape)
                         }
                     }
                 }
@@ -229,12 +230,13 @@ fun ProfileScreen() {
                 }
             }
             item {
-                JustCard(Modifier.fillMaxWidth()) {
-                    Text(t("settings"), style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(12.dp))
-                    SettingRow(t("language")) { Segmented(listOf("it" to "Italiano", "en" to "English"), st.lang, { l -> a.settings.update { it.copy(lang = l) } }) }
-                    SettingRow(t("notation")) { Segmented(listOf(Notation.IT to "Do Re Mi", Notation.EN to "C D E"), st.notation, { n -> a.settings.update { it.copy(notation = n) } }) }
-                    SettingRow(t("lefty")) { Switch(st.lefty, { v -> a.settings.update { it.copy(lefty = v) } }, colors = SwitchDefaults.colors(checkedTrackColor = JustOrange)) }
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(t("settings"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 6.dp, bottom = 8.dp))
+                    val langs = listOf("it" to "Italiano", "en" to "English")
+                    JustSettingRow(t("language"), options = langs.map { it.second }, value = langs.firstOrNull { it.first == st.lang }?.second, onValueChange = { v -> a.settings.update { it.copy(lang = langs.first { l -> l.second == v }.first) } })
+                    val notes = listOf(Notation.IT to "Do Re Mi", Notation.EN to "C D E")
+                    JustSettingRow(t("notation"), options = notes.map { it.second }, value = notes.firstOrNull { it.first == st.notation }?.second, onValueChange = { v -> a.settings.update { it.copy(notation = notes.first { n -> n.second == v }.first) } })
+                    JustSettingRow(t("lefty"), checked = st.lefty, onCheckedChange = { v -> a.settings.update { it.copy(lefty = v) } })
                 }
             }
             item {

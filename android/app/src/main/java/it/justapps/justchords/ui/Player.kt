@@ -1,5 +1,6 @@
 package it.justapps.justchords.ui
 
+import androidx.compose.foundation.shape.CircleShape
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
@@ -212,7 +213,7 @@ fun YtControls(yt: YtPlayer) {
         Text(t("speed"), color = just.muted, fontSize = 13.sp)
         Spacer(Modifier.width(8.dp))
         yt.speeds.forEachIndexed { i, s ->
-            FilterChip(i == yt.speed, { yt.speed = i }, { Text(if (s == 1f) "1×" else "$s×") }, Modifier.padding(end = 6.dp), colors = chipColors())
+            FilterChip(i == yt.speed, { yt.speed = i }, { Text(if (s == 1f) "1×" else "$s×") }, Modifier.padding(end = 6.dp), colors = chipColors(), border = null, shape = CircleShape)
         }
     }
 }
