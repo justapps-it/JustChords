@@ -1,0 +1,336 @@
+/* Just UI on Just Chords: the dark Just palette, pieces joined with 3px gaps,
+   white pills for the main action, orange only as an accent. */
+:root,
+:root[data-theme='dark'],
+:root[data-theme='light'] {
+  --bg: #0c0c0f;
+  --card: #1a1a1f;
+  --piece: #26262c;
+  --piece-hover: #303037;
+  --active: #4a4a53;
+  --text: #fff;
+  --muted: rgba(255, 255, 255, 0.65);
+  --line: rgba(255, 255, 255, 0.1);
+  --soft: #26262c;
+  --orange-soft: rgba(255, 90, 31, 0.16);
+  --danger: #ff8f8f;
+  --ok: #30d158;
+  --shadow: none;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+}
+
+/* ---------- header: a framed bar of round pieces ---------- */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 8;
+  padding-top: 12px;
+  padding-bottom: 12px;
+  background: linear-gradient(var(--bg) 55%, transparent);
+}
+.brand {
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.brand .just-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 0;
+}
+.wordmark > span {
+  color: var(--muted);
+  font-weight: 500;
+}
+.top-actions {
+  gap: 3px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.icon-btn,
+.nav-link {
+  height: 42px;
+  min-width: 42px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--piece);
+  color: var(--text);
+  transition: background 0.3s var(--ease), border-radius 0.3s var(--ease);
+}
+.top-actions > :first-child { border-radius: 999px 6px 6px 999px; }
+.top-actions > :last-child { border-radius: 6px 999px 999px 6px; }
+.top-actions > :only-child { border-radius: 999px; }
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.icon-btn:hover,
+.nav-link:hover {
+  background: var(--piece-hover);
+}
+
+/* ---------- buttons and chips ---------- */
+.btn,
+.chip {
+  border: 0;
+  background: var(--piece);
+  color: var(--text);
+  border-radius: 999px;
+  transition: background 0.3s var(--ease), transform 0.3s var(--ease);
+}
+.btn:hover,
+.chip:hover {
+  background: var(--piece-hover);
+}
+.btn:active,
+.chip:active {
+  transform: scale(0.97);
+}
+.btn.primary,
+.chip.primary,
+.chip.on,
+.tempo-chip.on {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+.btn.primary:hover {
+  background: #e9e9ee;
+}
+.tempo-chip {
+  border: 0;
+  background: var(--piece);
+}
+.tempo-chip.past {
+  background: var(--active);
+}
+
+/* Segmented controls and tool groups: pieces joined by 3px, outer corners round */
+.seg,
+.tool-group {
+  gap: 3px;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+}
+.seg button,
+.tool-group button {
+  background: var(--piece);
+  color: var(--text);
+  border-radius: 6px;
+  padding: 8px 14px;
+  min-height: 38px;
+  transition: background 0.3s var(--ease), color 0.3s var(--ease), border-radius 0.3s var(--ease);
+}
+.seg button:first-child,
+.tool-group > :first-child {
+  border-radius: 999px 6px 6px 999px;
+}
+.seg button:last-child,
+.tool-group > :last-child {
+  border-radius: 6px 999px 999px 6px;
+}
+.seg button:only-child,
+.tool-group > :only-child {
+  border-radius: 999px;
+}
+.seg button.on,
+.tool-group button.on {
+  background: #fff;
+  color: #000;
+  box-shadow: none;
+  border-radius: 999px;
+}
+.tool-group select,
+.tool-group .tool-label,
+.tool-group .tool-value {
+  background: var(--piece);
+  border-radius: 6px;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 10px;
+}
+.tool-group select {
+  border: 0;
+}
+
+/* ---------- surfaces ---------- */
+.card,
+.rec-card,
+.chord-card,
+.android-card,
+.modal-card,
+.menu {
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  border-radius: 28px;
+}
+.chord-card {
+  border-radius: 20px;
+}
+.android-card {
+  border: 1px solid var(--line);
+}
+.field,
+.searchbox input,
+.paste-row input,
+.email-login input,
+textarea.field {
+  background: var(--piece);
+  border: 0;
+  border-radius: 22px;
+  box-shadow: none;
+}
+.searchbox input {
+  border-radius: 999px;
+  padding: 16px 24px;
+}
+.field:focus,
+.searchbox input:focus {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* ---------- tools: a framed row of square pieces ---------- */
+.tools {
+  grid-template-columns: repeat(6, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 32px;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+.tool-card {
+  border: 0;
+  border-radius: 6px;
+  background: var(--piece);
+  box-shadow: none;
+  color: var(--text);
+  transition: background 0.3s var(--ease);
+}
+.tool-card {
+  align-items: center;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 600;
+  padding: 18px 10px;
+}
+@media (max-width: 760px) {
+  .tools {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tool-card {
+    flex: none;
+    width: 104px;
+    font-size: 13px;
+    padding: 14px 6px;
+  }
+}
+.tool-card:hover {
+  background: var(--piece-hover);
+}
+.tool-card:first-child { border-top-left-radius: 28px; border-bottom-left-radius: 28px; }
+.tool-card:last-child { border-top-right-radius: 28px; border-bottom-right-radius: 28px; }
+.tool-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--orange);
+}
+.tool-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* ---------- lists: joined rows like the Just list ---------- */
+.song-list,
+.results,
+.course-list,
+.lesson-list {
+  gap: 3px;
+}
+.song-row,
+.result,
+.lesson-row {
+  border: 0;
+  border-radius: 6px;
+  background: var(--piece);
+  transition: background 0.3s var(--ease);
+}
+.song-row:hover,
+.result:hover {
+  background: var(--piece-hover);
+}
+:is(.song-list, .results, .course-list, .lesson-list) > :first-child,
+:is(.song-list, .results, .course-list, .lesson-list) > :first-child > .song-row {
+  border-top-left-radius: 24px;
+  border-top-right-radius: 24px;
+}
+:is(.song-list, .results, .course-list, .lesson-list) > :last-child,
+:is(.song-list, .results, .course-list, .lesson-list) > :last-child > .song-row {
+  border-bottom-left-radius: 24px;
+  border-bottom-right-radius: 24px;
+}
+.song-list > li {
+  border-radius: 6px;
+}
+.lesson-icon {
+  background: var(--card);
+}
+.lesson-row.done .lesson-icon {
+  background: #fff;
+  color: #000;
+}
+.choice {
+  background: var(--piece);
+  border: 0;
+}
+.choice.on {
+  outline: 0;
+  background: #fff;
+  color: #000;
+}
+
+/* ---------- bottom tab bar (phones) ---------- */
+.tabbar {
+  --ju-font: 'Inter Variable', Inter, system-ui, sans-serif;
+  font-family: var(--ju-font);
+}
+@media (min-width: 761px) {
+  .tabbar {
+    display: none !important;
+  }
+}
+@media (max-width: 760px) {
+  .app.has-tabs .foot {
+    padding-bottom: calc(120px + env(safe-area-inset-bottom, 0px));
+  }
+  .learn-link,
+  .account-btn {
+    display: none !important;
+  }
+}
+.wordmark {
+  white-space: nowrap;
+}
+@media (max-width: 520px) {
+  .top-actions .hide-sm,
+  .top-actions .hide-app {
+    display: none;
+  }
+}

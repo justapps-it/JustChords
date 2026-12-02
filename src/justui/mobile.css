@@ -1,0 +1,1854 @@
+/* Copiato da justapps-it/justUi (commit e35f7ab). Licenza AGPL-3.0. */
+
+/* ══════════════════════════════════════════════
+   just UI — componenti per telefono
+   Stesso "corner game" del resto: spazio di 3px, angoli interni piccoli,
+   esterni grandi, l'elemento attivo diventa una pillola. Niente sfondo in
+   vetro: superfici piene su una schermata scura.
+══════════════════════════════════════════════ */
+:root {
+  --ju-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --ju-screen: #0c0c0f;
+  --ju-surface: #1a1a1f;
+  /* Le barre che galleggiano sopra i contenuti sono di vetro: si vede sfocato quello che passa sotto */
+  --ju-bar: rgba(22, 22, 27, 0.58);
+  --ju-bar-blur: blur(24px) saturate(170%);
+  --ju-piece: #26262c;
+  --ju-piece-hover: #303037;
+  --ju-active: #4a4a53;
+  --ju-muted: rgba(255, 255, 255, 0.65);
+  --ju-line: 1px solid rgba(255, 255, 255, 0.1);
+  --ju-danger: #ff8f8f;
+}
+
+[class^="ju-"],
+[class*=" ju-"],
+:is([class^="ju-"], [class*=" ju-"]) *:where(div, span, b, i, button, input, h1, svg) {
+  box-sizing: border-box;
+}
+
+:where(.ju-piece, .ju-row__main, .ju-tabbar__circle, .ju-tabbar__clear, .ju-appbar__avatar, .ju-fab__item, .ju-fab__button, .ju-message__main, .ju-setting__main, .ju-day, .ju-slide__knob, .ju-toast button, .ju-message__rec button, .ju-tabbar__search input, .ju-message__line input) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.ju-piece, .ju-row__main, .ju-tabbar__circle, .ju-tabbar__clear, .ju-appbar__avatar, .ju-fab__item, .ju-fab__button, .ju-message__main, .ju-setting__main, .ju-day, .ju-toast button, .ju-message__rec button):not(div) {
+  cursor: pointer;
+}
+
+:is(.ju-piece, .ju-row__main, .ju-tabbar__circle, .ju-appbar__avatar, .ju-fab__item, .ju-fab__button, .ju-message__main, .ju-setting__main, .ju-day, .ju-slide__knob):focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -2px;
+}
+
+/* ── Schermata ── */
+.ju-screen {
+  position: relative;
+  height: 100dvh;
+  overflow: clip;
+  isolation: isolate;
+  background: var(--ju-screen);
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+  text-align: left;
+}
+
+.ju-screen__scroll {
+  position: absolute;
+  inset: 0;
+  padding: 14px;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.ju-screen__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.ju-screen__scroll.has-header {
+  padding-top: calc(106px + env(safe-area-inset-top, 0px));
+}
+
+.ju-screen__scroll.has-footer {
+  padding-bottom: calc(124px + env(safe-area-inset-bottom, 0px));
+}
+
+.ju-screen__top,
+.ju-screen__bottom {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+
+.ju-screen__top {
+  top: 0;
+  z-index: 4;
+  height: calc(106px + env(safe-area-inset-top, 0px));
+  background: linear-gradient(var(--ju-screen) 60%, transparent);
+}
+
+.ju-screen__bottom {
+  bottom: 0;
+  z-index: 3;
+  height: calc(130px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, var(--ju-screen) 60%);
+}
+
+.ju-section-title {
+  margin: 24px 6px 10px;
+  color: var(--ju-muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.ju-section-title:first-child {
+  margin-top: 4px;
+}
+
+/* ── Il pezzo: il tasto unito agli altri, dentro tutte le barre ── */
+.ju-piece {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--ju-piece);
+  color: rgba(255, 255, 255, 0.75);
+  transition:
+    border-radius 0.35s var(--ju-ease),
+    background 0.25s var(--ju-ease),
+    flex 0.45s var(--ju-ease),
+    opacity 0.25s,
+    transform 0.15s;
+}
+
+button.ju-piece:active {
+  transform: scale(0.97);
+}
+
+button.ju-piece:hover {
+  background: var(--ju-piece-hover);
+}
+
+.ju-piece.is-active,
+button.ju-piece.is-active:hover {
+  background: var(--ju-active);
+  color: #fff;
+  font-weight: 600;
+}
+
+.ju-piece.is-danger,
+.ju-fab__item.is-danger {
+  color: var(--ju-danger) !important;
+}
+
+/* ── App bar ── */
+.ju-appbar {
+  position: absolute;
+  z-index: 6;
+  top: calc(20px + env(safe-area-inset-top, 0px));
+  left: 14px;
+  right: 14px;
+  height: 70px;
+}
+
+.ju-appbar > * {
+  position: absolute;
+}
+
+.ju-appbar__frame {
+  top: 0;
+  right: 0;
+  width: var(--ju-appbar-actions);
+  height: 70px;
+  border: var(--ju-line);
+  border-radius: 35px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+  transition: width 0.5s var(--ju-ease), opacity 0.25s;
+}
+
+.ju-appbar__actions {
+  top: 7px;
+  right: 7px;
+  display: flex;
+  gap: 3px;
+}
+
+.ju-appbar__actions .ju-piece {
+  width: 52px;
+  height: 56px;
+  color: #fff;
+}
+
+.ju-appbar__actions .ju-piece:first-child {
+  border-radius: 28px 8px 8px 28px;
+}
+
+.ju-appbar__actions .ju-piece:last-child {
+  border-radius: 8px 28px 28px 8px;
+}
+
+.ju-appbar__actions .ju-piece:only-child {
+  width: 56px;
+  border-radius: 28px;
+}
+
+.ju-appbar__title {
+  top: 0;
+  left: 8px;
+  max-width: calc(100% - var(--ju-appbar-actions) - 16px);
+  margin: 0;
+  overflow: hidden;
+  color: #fff;
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 70px;
+  letter-spacing: -0.03em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  pointer-events: none;
+  transform-origin: left center;
+  transition: transform 0.5s var(--ju-ease);
+}
+
+.ju-appbar__avatar {
+  top: 7px;
+  left: 7px;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--ju-active);
+  color: #fff;
+  font-size: 19px;
+  font-weight: 600;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity 0.25s, transform 0.5s var(--ju-ease);
+}
+
+.ju-appbar__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ju-appbar__subtitle {
+  top: 37px;
+  left: 76px;
+  color: var(--ju-muted);
+  font-size: 14px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.ju-appbar.is-framed .ju-appbar__frame {
+  width: 100%;
+}
+
+.ju-appbar.is-framed .ju-appbar__title {
+  max-width: calc((100% - var(--ju-appbar-actions) - 92px) * 2);
+  transform: translate(68px, -10px) scale(0.5);
+}
+
+.ju-appbar.is-framed .ju-appbar__avatar {
+  opacity: 1;
+  transform: none;
+}
+
+.ju-appbar.is-framed .ju-appbar__subtitle {
+  opacity: 1;
+  transition-delay: 0.15s;
+}
+
+.ju-appbar {
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+}
+
+/* Senza sottotitolo il titolo piccolo sta al centro della cornice */
+.ju-appbar.is-framed:has(.ju-appbar__subtitle:empty) .ju-appbar__title {
+  transform: translate(68px, 0) scale(0.5);
+}
+
+/* Senza profilo né freccia il titolo resta a sinistra */
+.ju-appbar.is-bare .ju-appbar__avatar {
+  display: none;
+}
+
+.ju-appbar.is-bare .ju-appbar__subtitle {
+  left: 22px;
+}
+
+.ju-appbar.is-bare.is-framed .ju-appbar__title {
+  max-width: calc((100% - var(--ju-appbar-actions) - 40px) * 2);
+  transform: translate(14px, -10px) scale(0.5);
+}
+
+.ju-appbar.is-bare.is-framed:has(.ju-appbar__subtitle:empty) .ju-appbar__title {
+  transform: translate(14px, 0) scale(0.5);
+}
+
+/* Nelle viste la barra sta nel flusso e resta in alto mentre si scorre */
+.ju-appbar.ju-appbar--view {
+  position: sticky;
+  top: 12px;
+  left: auto;
+  right: auto;
+  margin: 0 0 6px;
+}
+
+.ju-view-mark {
+  height: 0;
+}
+
+.ju-view-below {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 0 0 1.75rem 8px;
+}
+
+.ju-view-below .view-subtitle {
+  margin: 0;
+}
+
+/* Su schermo largo la vista ha l'intestazione classica, sul telefono l'app bar */
+.ju-view-classic {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.ju-view-classic__text {
+  min-width: 0;
+}
+
+.ju-view-classic__back {
+  margin-bottom: 14px;
+}
+
+.ju-view-classic__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ju-view-classic__below {
+  flex-basis: 100%;
+}
+
+@media (min-width: 701px) {
+  .ju-appbar.ju-appbar--view,
+  .ju-view-mark,
+  .ju-view-below {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .ju-view-classic {
+    display: none;
+  }
+}
+
+/* ── Tab bar ── */
+.ju-tabbar {
+  position: absolute;
+  z-index: 9;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  left: 14px;
+  right: 14px;
+  display: flex;
+  gap: 8px;
+  height: 70px;
+}
+
+/* Dentro le barre di vetro anche i tasti sono velati, così lo sfocato si vede */
+.ju-tabbar,
+.ju-appbar,
+.ju-row,
+.ju-message,
+.ju-slide {
+  --ju-piece: rgba(255, 255, 255, 0.08);
+  --ju-piece-hover: rgba(255, 255, 255, 0.14);
+  --ju-active: rgba(255, 255, 255, 0.24);
+}
+
+.ju-tabbar__box,
+.ju-tabbar__search {
+  height: 70px;
+  overflow: hidden;
+  border: var(--ju-line);
+  border-radius: 35px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+  transition: flex 0.5s var(--ju-ease);
+}
+
+.ju-tabbar__box {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px;
+}
+
+.ju-tabbar__tabs {
+  display: flex;
+  gap: 3px;
+  transition: opacity 0.2s;
+}
+
+.ju-tabbar__tabs .ju-piece {
+  flex: 1 1 0;
+  height: 56px;
+}
+
+.ju-tabbar__tabs .ju-piece:first-child {
+  border-radius: 28px 8px 8px 28px;
+}
+
+.ju-tabbar__tabs .ju-piece:last-child {
+  border-radius: 8px 28px 28px 8px;
+}
+
+.ju-tabbar__tabs .ju-piece.is-active {
+  border-radius: 28px;
+}
+
+.ju-tabbar__tabs .ju-piece.is-active + .ju-piece {
+  border-top-left-radius: 16px;
+  border-bottom-left-radius: 16px;
+}
+
+.ju-tabbar__tabs .ju-piece:has(+ .is-active) {
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+
+.ju-tabbar__badge {
+  position: absolute;
+  top: 9px;
+  left: calc(50% + 5px);
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #fff;
+  color: #000;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.ju-tabbar__search {
+  display: flex;
+  flex: 0 0 70px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ju-tabbar__circle {
+  display: grid;
+  flex: 0 0 68px;
+  place-items: center;
+  height: 68px;
+  border-radius: 50%;
+}
+
+.ju-tabbar__circle span {
+  display: grid;
+  grid-area: 1 / 1;
+  transition: opacity 0.2s, transform 0.4s var(--ju-ease);
+}
+
+.ju-tabbar__icon-close {
+  opacity: 0;
+  transform: rotate(-90deg) scale(0.5);
+}
+
+.ju-tabbar__search input {
+  flex: 1 1 0;
+  width: 0;
+  min-width: 0;
+  height: 60px;
+  outline: 0;
+  font-size: 16px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+:is(.ju-tabbar__search, .ju-message__line) input::placeholder {
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.ju-tabbar__clear {
+  display: grid;
+  flex: 0 0 52px;
+  place-items: center;
+  height: 60px;
+  color: var(--ju-muted);
+}
+
+.ju-tabbar.is-searching .ju-tabbar__box {
+  flex: 0 0 70px;
+}
+
+.ju-tabbar.is-searching .ju-tabbar__tabs {
+  gap: 0;
+}
+
+.ju-tabbar.is-searching .ju-tabbar__tabs .ju-piece:not(.is-active) {
+  flex-grow: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ju-tabbar.is-searching .ju-tabbar__badge {
+  display: none;
+}
+
+.ju-tabbar.is-searching .ju-tabbar__search {
+  flex: 1 1 0;
+}
+
+.ju-tabbar.is-searching .ju-tabbar__search input {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ju-tabbar.is-searching .ju-tabbar__circle {
+  flex-basis: 56px;
+}
+
+.ju-tabbar__selection .ju-piece {
+  flex: 0 0 58px;
+  color: #fff;
+}
+
+.ju-tabbar__selection .ju-tabbar__count {
+  flex: 1;
+  border-radius: 28px;
+  background: var(--ju-active);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ju-tabbar__count + .ju-piece {
+  border-radius: 16px 8px 8px 16px;
+}
+
+.ju-tabbar__selection .ju-piece:last-child:not(:first-child) {
+  border-radius: 8px 28px 28px 8px;
+}
+
+.ju-tabbar.is-selecting .ju-tabbar__selection {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.ju-tabbar.is-selecting .ju-tabbar__tabs {
+  opacity: 0;
+}
+
+.ju-tabbar.is-selecting .ju-tabbar__icon-search {
+  opacity: 0;
+  transform: rotate(90deg) scale(0.5);
+}
+
+.ju-tabbar.is-selecting .ju-tabbar__icon-close {
+  opacity: 1;
+  transform: none;
+}
+
+/* Le opzioni della tab bar: pallino, scheda spenta, barra piena, posizione */
+.ju-tabbar.is-fixed {
+  position: fixed;
+}
+
+.ju-tabbar.is-static {
+  position: relative;
+  bottom: auto;
+  left: auto;
+  right: auto;
+}
+
+.ju-tabbar.is-searching .ju-tabbar__dot {
+  display: none;
+}
+
+.ju-tabbar__dot {
+  position: absolute;
+  top: 13px;
+  left: calc(50% + 8px);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.ju-tabbar__tabs .ju-piece:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ju-tabbar__search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.ju-tabbar.is-solid {
+  --ju-piece: #26262c;
+  --ju-piece-hover: #303037;
+  --ju-active: #4a4a53;
+}
+
+.ju-tabbar.is-solid .ju-tabbar__box,
+.ju-tabbar.is-solid .ju-tabbar__search {
+  background: var(--ju-surface);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ── Gli altri tipi della tab bar: azione, attività in corso, modifica, passi ── */
+.ju-tabbar__layer {
+  position: absolute;
+  inset: 6px;
+  display: flex;
+  gap: 3px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(12px);
+  transition: opacity 0.25s, transform 0.4s var(--ju-ease);
+}
+
+.ju-tabbar.is-activity .ju-tabbar__activity,
+.ju-tabbar.is-editing .ju-tabbar__editing,
+.ju-tabbar.is-steps .ju-tabbar__steps {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+.ju-tabbar:is(.is-activity, .is-editing, .is-steps) .ju-tabbar__tabs {
+  opacity: 0;
+}
+
+.ju-tabbar__layer .ju-piece {
+  flex: 0 0 58px;
+  color: #fff;
+}
+
+.ju-tabbar__layer .ju-piece:first-child {
+  border-radius: 28px 8px 8px 28px;
+}
+
+.ju-tabbar__layer .ju-piece:last-child {
+  border-radius: 8px 28px 28px 8px;
+}
+
+.ju-tabbar__layer .ju-piece:only-child {
+  border-radius: 28px;
+}
+
+.ju-tabbar__layer .ju-piece:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* La selezione tiene il contatore tondo e la prima azione appoggiata */
+.ju-tabbar__layer .ju-tabbar__count:first-child {
+  flex: 1 1 0;
+  border-radius: 28px;
+}
+
+.ju-tabbar__layer .ju-tabbar__count + .ju-piece:not(:last-child) {
+  border-radius: 16px 8px 8px 16px;
+}
+
+.ju-tabbar__layer .ju-tabbar__count + .ju-piece:last-child {
+  border-radius: 16px 28px 28px 16px;
+}
+
+/* Attività in corso: il testo prende lo spazio e l'avanzamento lo riempie da sinistra */
+.ju-tabbar__activity .ju-tabbar__info {
+  flex: 1 1 0;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 18px;
+  text-align: left;
+}
+
+.ju-tabbar__info > svg {
+  position: relative;
+  flex: none;
+}
+
+.ju-tabbar__info span {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ju-tabbar__info b {
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ju-tabbar__info small {
+  overflow: hidden;
+  color: var(--ju-muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ju-tabbar__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--ju-progress, 0) * 100%);
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+  transition: width 0.4s var(--ju-ease);
+}
+
+/* Modifica: Annulla e Salva a metà */
+.ju-tabbar__editing .ju-piece {
+  flex: 1 1 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ju-tabbar__editing button.ju-tabbar__save,
+.ju-tabbar__steps button.ju-tabbar__next {
+  background: #fff;
+  color: #000;
+}
+
+.ju-tabbar__editing button.ju-tabbar__save:hover:not(:disabled),
+.ju-tabbar__steps button.ju-tabbar__next:hover:not(:disabled) {
+  background: #e4e4e8;
+}
+
+/* Passi: Indietro, i pallini e Avanti */
+.ju-tabbar__steps .ju-tabbar__dots {
+  flex: 1 1 0;
+  gap: 7px;
+}
+
+.ju-tabbar__dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.28);
+  transition: width 0.4s var(--ju-ease), background 0.25s;
+}
+
+.ju-tabbar__dots i.is-done {
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.ju-tabbar__dots i.is-on {
+  width: 22px;
+  background: #fff;
+}
+
+.ju-tabbar__steps .ju-tabbar__next {
+  flex: 0 0 auto;
+  min-width: 104px;
+  padding: 0 22px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Il cerchio: azione in bianco, e sparisce durante attività, modifica e passi così la barra ha tutto lo spazio */
+.ju-tabbar__search {
+  transition: flex 0.5s var(--ju-ease), margin 0.5s var(--ju-ease), opacity 0.25s, background 0.25s, color 0.25s;
+}
+
+.ju-tabbar.has-action:not(.is-selecting) .ju-tabbar__search {
+  background: #fff;
+  color: #000;
+}
+
+.ju-tabbar:is(.is-activity, .is-editing, .is-steps) .ju-tabbar__search {
+  flex-basis: 0;
+  margin-left: -8px;
+  border-width: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ── Righe ── */
+.ju-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+  text-align: left;
+}
+
+.ju-row {
+  flex: none;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+  scroll-margin-bottom: 112px;
+  transition: border-radius 0.35s var(--ju-ease), background 0.25s var(--ju-ease), margin-top 0.4s var(--ju-ease);
+}
+
+.ju-list > :first-child {
+  border-top-left-radius: 20px;
+  border-top-right-radius: 20px;
+}
+
+.ju-list > :last-child {
+  border-bottom-left-radius: 20px;
+  border-bottom-right-radius: 20px;
+}
+
+.ju-row__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 12px 14px;
+  text-align: left;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.ju-row__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ju-row__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ju-row__text b,
+.ju-row__text i {
+  display: block;
+  overflow: hidden;
+  font-style: normal;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ju-row__text b {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.ju-row__text b.is-strike {
+  text-decoration: line-through;
+}
+
+.ju-row__text i {
+  color: var(--ju-muted);
+  font-size: 14px;
+}
+
+.ju-row__trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--ju-muted);
+  font-size: 14px;
+}
+
+.ju-row.is-dim .ju-row__text {
+  opacity: 0.6;
+}
+
+.ju-list > .ju-row.is-selected {
+  border-radius: 32px;
+  background: var(--ju-active);
+}
+
+.ju-row:not(.is-selected):has(+ .is-selected) {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+
+.ju-row.is-selected + .ju-row:not(.is-selected) {
+  border-top-left-radius: 14px;
+  border-top-right-radius: 14px;
+}
+
+.ju-row__menu {
+  display: flex;
+  gap: 3px;
+  max-height: 0;
+  overflow: hidden;
+  background: var(--ju-screen);
+  opacity: 0;
+  transition: max-height 0.4s var(--ju-ease), opacity 0.25s, padding 0.4s var(--ju-ease);
+}
+
+.ju-row__menu .ju-piece {
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  height: 60px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 13px;
+}
+
+.ju-list > .ju-row.is-open {
+  margin-block: 6px !important;
+  border-radius: 24px;
+  background: none;
+}
+
+.ju-list > .ju-row.is-open:first-child {
+  margin-top: 0 !important;
+}
+
+.ju-row.is-open .ju-row__main {
+  border-radius: 0 0 6px 6px;
+  background: var(--ju-active);
+}
+
+.ju-row.is-open .ju-row__menu {
+  max-height: 63px;
+  padding-top: 3px;
+  opacity: 1;
+}
+
+/* ── List: azioni a scorrimento e riga scelta ── */
+.accordion-stack-item,
+.search-result-item {
+  transition: border-radius 0.35s var(--ju-ease), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.ju-swipe {
+  position: relative;
+}
+
+.ju-swipe__layer {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y;
+  transition: transform 0.45s var(--ju-ease);
+  -webkit-touch-callout: none;
+}
+
+.ju-swipe__actions {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-end;
+  gap: 3px;
+  padding: 6px 6px 6px 0;
+  overflow: hidden;
+  transition: width 0.45s var(--ju-ease);
+}
+
+.ju-swipe__actions .ju-piece {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 70px;
+  height: 100%;
+  border-radius: 6px;
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+  font-size: 12px;
+}
+
+.ju-swipe__actions .ju-piece.is-danger {
+  color: var(--ju-danger);
+}
+
+.accordion-stack-item:first-child .ju-swipe__actions .ju-piece:last-child,
+.search-result-item:first-child .ju-swipe__actions .ju-piece:last-child {
+  border-top-right-radius: 18px;
+}
+
+.accordion-stack-item:last-child .ju-swipe__actions .ju-piece:last-child,
+.search-result-item:last-child .ju-swipe__actions .ju-piece:last-child {
+  border-bottom-right-radius: 18px;
+}
+
+.accordion-stack-item.is-selected,
+.search-result-item.is-selected {
+  border-color: rgba(255, 255, 255, 0.22);
+  border-radius: 32px !important;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.accordion-stack-item:not(.is-selected):has(+ .is-selected),
+.search-result-item:not(.is-selected):has(+ .is-selected) {
+  border-bottom-left-radius: 14px !important;
+  border-bottom-right-radius: 14px !important;
+}
+
+.is-selected + .accordion-stack-item:not(.is-selected),
+.is-selected + .search-result-item:not(.is-selected) {
+  border-top-left-radius: 14px !important;
+  border-top-right-radius: 14px !important;
+}
+
+/* ── Impostazioni ── */
+.ju-setting {
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+}
+
+.ju-setting__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 14px 18px;
+  text-align: left;
+}
+
+.ju-setting__main .ju-row__text i {
+  white-space: normal;
+}
+
+.ju-setting__toggle {
+  position: relative;
+  flex: none;
+  width: 54px;
+  height: 34px;
+  border-radius: 17px;
+  background: var(--ju-active);
+  transition: background 0.3s;
+}
+
+.ju-setting__toggle::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: #fff;
+  transition: left 0.4s var(--ju-ease), border-radius 0.4s var(--ju-ease), background 0.4s var(--ju-ease);
+}
+
+.ju-setting.is-on .ju-setting__toggle {
+  background: #fff;
+}
+
+.ju-setting.is-on .ju-setting__toggle::after {
+  left: 24px;
+  border-radius: 13px;
+  background: #000;
+}
+
+.ju-setting__options {
+  display: flex;
+  gap: 3px;
+  max-height: 0;
+  padding: 0 8px;
+  opacity: 0;
+  transition: max-height 0.45s var(--ju-ease), opacity 0.25s, padding 0.45s var(--ju-ease);
+}
+
+.ju-setting.is-on .ju-setting__options {
+  max-height: 60px;
+  padding-bottom: 8px;
+  opacity: 1;
+}
+
+.ju-setting__options .ju-piece {
+  flex: 1;
+  height: 48px;
+  font-size: 14px;
+}
+
+.ju-setting__options .ju-piece:first-child {
+  border-radius: 24px 8px 8px 24px;
+}
+
+.ju-setting__options .ju-piece:last-child {
+  border-radius: 8px 24px 24px 8px;
+}
+
+.ju-setting__options .ju-piece.is-active {
+  border-radius: 24px;
+}
+
+/* ── Caricamento ── */
+.ju-skeleton > * {
+  animation: ju-pulse 1.2s ease-in-out infinite alternate;
+}
+
+.ju-skeleton .accordion-stack-trigger {
+  gap: 14px;
+  cursor: default;
+}
+
+.ju-skeleton b,
+.ju-skeleton i {
+  height: 14px;
+  margin-block: 5px;
+  border-radius: 8px;
+  background: var(--ju-piece);
+}
+
+.ju-skeleton i {
+  height: 11px;
+}
+
+.ju-skeleton .ju-row__icon {
+  background: var(--ju-piece);
+}
+
+@keyframes ju-pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* ── Tasto che si apre ── */
+.ju-fab {
+  position: absolute;
+  z-index: 8;
+  right: 14px;
+  bottom: calc(106px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  transition: bottom 0.5s var(--ju-ease);
+}
+
+.ju-fab > * {
+  pointer-events: auto;
+}
+
+.ju-fab__menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.ju-fab__menu[inert] {
+  pointer-events: none;
+}
+
+.ju-fab__item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 180px;
+  height: 56px;
+  padding: 0 20px;
+  border-radius: 8px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+  color: #fff;
+  opacity: 0;
+  transform: translateY(60px) scale(0.6);
+  transform-origin: bottom right;
+  transition: opacity 0.2s, transform 0.5s var(--ju-ease), background 0.25s;
+}
+
+.ju-fab__item:first-child {
+  border-radius: 28px 28px 8px 8px;
+  transition-delay: 0.06s;
+}
+
+.ju-fab__item:nth-child(2) {
+  transition-delay: 0.03s;
+}
+
+.ju-fab__item:last-child {
+  border-radius: 8px 8px 28px 28px;
+}
+
+.ju-fab__item:only-child {
+  border-radius: 28px;
+}
+
+.ju-fab__item:hover {
+  background: var(--ju-piece-hover);
+}
+
+.ju-fab.is-open .ju-fab__item {
+  opacity: 1;
+  transform: none;
+}
+
+.ju-fab__button {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  border-radius: 24px;
+  background: #fff;
+  color: #000;
+  transition: border-radius 0.4s var(--ju-ease);
+}
+
+.ju-fab__button svg {
+  transition: transform 0.4s var(--ju-ease);
+}
+
+.ju-fab.is-open .ju-fab__button {
+  border-radius: 34px;
+}
+
+.ju-fab.is-open .ju-fab__button svg {
+  transform: rotate(45deg);
+}
+
+/* Con un avviso aperto il tasto sale */
+:root:has(.ju-toast.is-on) .ju-fab {
+  bottom: calc(172px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ── Barra messaggi ── */
+.ju-message {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+}
+
+.ju-screen > .ju-message {
+  position: absolute;
+  z-index: 6;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  left: 14px;
+  right: 14px;
+}
+
+.ju-message__box {
+  flex: 1;
+  min-width: 0;
+  padding: 5px;
+  border: var(--ju-line);
+  border-radius: 32px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+}
+
+.ju-message__line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
+}
+
+.ju-message__plus {
+  flex: none;
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  color: #fff;
+}
+
+.ju-message__plus svg {
+  transition: transform 0.4s var(--ju-ease);
+}
+
+.ju-message__line > input {
+  flex: 1;
+  min-width: 0;
+  height: 52px;
+  outline: 0;
+  font-size: 16px;
+}
+
+.ju-message__line > input:first-child {
+  padding-left: 16px;
+}
+
+.ju-message__attach {
+  display: flex;
+  gap: 3px;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: max-height 0.45s var(--ju-ease), opacity 0.25s, margin 0.45s var(--ju-ease);
+}
+
+.ju-message__attach .ju-piece {
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  height: 84px;
+  font-size: 13px;
+}
+
+.ju-message__attach .ju-piece:first-child {
+  border-radius: 26px 8px 8px 16px;
+}
+
+.ju-message__attach .ju-piece:last-child {
+  border-radius: 8px 26px 16px 8px;
+}
+
+.ju-message.is-attaching .ju-message__attach {
+  max-height: 84px;
+  margin-bottom: 5px;
+  opacity: 1;
+}
+
+.ju-message.is-attaching .ju-message__plus svg {
+  transform: rotate(45deg);
+}
+
+.ju-message__main {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  transition: border-radius 0.4s var(--ju-ease), background 0.3s;
+}
+
+.ju-message__main span {
+  display: grid;
+  grid-area: 1 / 1;
+  transition: opacity 0.2s, transform 0.35s var(--ju-ease);
+}
+
+.ju-message:is(.is-typed, .is-recording) .ju-message__mic,
+.ju-message:not(.is-typed) .ju-message__send,
+.ju-message:not(.is-recording) .ju-message__stop {
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.ju-message.is-recording .ju-message__main {
+  border-radius: 24px;
+  background: #ff6b6b;
+}
+
+.ju-message__rec {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 16px;
+  border-radius: 26px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+}
+
+.ju-message.is-recording .ju-message__rec {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.ju-message__rec em {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff6b6b;
+}
+
+.ju-message__rec button {
+  display: grid;
+  place-items: center;
+}
+
+.ju-message__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.ju-message__bars {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  height: 30px;
+  overflow: hidden;
+}
+
+.ju-message__bars s {
+  flex: none;
+  width: 3px;
+  border-radius: 2px;
+  background: #fff;
+}
+
+/* ── Avviso con annulla ── */
+.ju-toast {
+  position: absolute;
+  z-index: 8;
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+  left: 14px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  padding: 0 6px 0 22px;
+  overflow: hidden;
+  border: var(--ju-line);
+  border-radius: 30px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+  color: #fff;
+  font-size: 15px;
+  opacity: 0;
+  transform: translateY(60px);
+  transition: transform 0.5s var(--ju-ease), opacity 0.25s;
+}
+
+.ju-toast.is-on {
+  opacity: 1;
+  transform: none;
+}
+
+.ju-toast {
+  box-sizing: border-box;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+}
+
+/* L'avviso automatico di toast(): in fondo alla pagina, sopra la tab bar se c'è */
+.ju-toast.ju-toast--global {
+  position: fixed;
+  z-index: 1000;
+  left: 50%;
+  right: auto;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  width: min(440px, calc(100vw - 28px));
+  transform: translate(-50%, 90px);
+}
+
+.ju-toast.ju-toast--global.is-on {
+  transform: translate(-50%, 0);
+}
+
+:root:has(.ju-tabbar) .ju-toast.ju-toast--global {
+  bottom: calc(100px + env(safe-area-inset-bottom, 0px));
+}
+
+.ju-toast button {
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  background: var(--ju-active);
+  font-weight: 600;
+}
+
+.ju-toast u {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: #fff;
+  transform: scaleX(0);
+  transform-origin: left;
+  animation: ju-countdown 5s linear;
+}
+
+@keyframes ju-countdown {
+  from {
+    transform: scaleX(1);
+  }
+}
+
+/* ── Conferma a scorrimento ── */
+.ju-slide {
+  position: relative;
+  height: 72px;
+  overflow: hidden;
+  border: var(--ju-line);
+  border-radius: 36px;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+  touch-action: pan-y;
+}
+
+.ju-slide__label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding-left: 66px;
+  color: var(--ju-muted);
+}
+
+.ju-slide__knob {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 5px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 31px;
+  background: var(--ju-danger);
+  color: #2a0000;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  transition: width 0.5s var(--ju-ease);
+}
+
+/* ── Calendario ── */
+.ju-calendar,
+.ju-month {
+  --ju-day: 48px;
+  color: #fff;
+  font-family: var(--ju-font, "Google Sans Flex", system-ui, sans-serif);
+}
+
+.ju-cal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: #fff;
+  container-type: inline-size;
+}
+
+/* Il titolo si rimpicciolisce quando lo spazio è poco, così il mese resta intero */
+.ju-cal-header b {
+  min-width: 0;
+  padding-left: 4px;
+  overflow: hidden;
+  font-size: clamp(16px, 6.4cqi, 22px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ju-cal-header__group {
+  display: flex;
+  flex: none;
+  gap: 3px;
+}
+
+.ju-cal-header .ju-piece {
+  width: 46px;
+  height: 46px;
+  color: #fff;
+  background: var(--ju-bar);
+  -webkit-backdrop-filter: var(--ju-bar-blur);
+  backdrop-filter: var(--ju-bar-blur);
+}
+
+.ju-cal-header .ju-piece:hover {
+  background: rgba(40, 40, 47, 0.66);
+}
+
+.ju-cal-header .ju-piece:first-child {
+  border-radius: 23px 8px 8px 23px;
+}
+
+.ju-cal-header .ju-piece:last-child {
+  border-radius: 8px 23px 23px 8px;
+}
+
+.ju-month {
+  --ju-spring: linear(0, 0.14 6%, 0.5 15%, 0.84 25%, 1.03 35%, 1.08 42%, 1.05 54%, 0.995 70%, 1);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.ju-month__weekday {
+  padding: 0 0 4px;
+  color: var(--ju-muted);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ju-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: var(--ju-day);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-size: 15px;
+  touch-action: manipulation;
+  transition: border-radius 0.6s var(--ju-spring), background 0.25s, color 0.25s, transform 0.6s var(--ju-spring);
+}
+
+.ju-day.is-tl {
+  border-top-left-radius: 28px;
+}
+
+.ju-day.is-tr {
+  border-top-right-radius: 28px;
+}
+
+.ju-day.is-bl {
+  border-bottom-left-radius: 28px;
+}
+
+.ju-day.is-br {
+  border-bottom-right-radius: 28px;
+}
+
+@media (hover: hover) {
+  .ju-day:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+}
+
+.ju-day.is-out {
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.ju-day.is-today {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-weight: 800;
+}
+
+.ju-day.is-between {
+  background: rgba(255, 255, 255, 0.32);
+  color: #fff;
+}
+
+.ju-day.is-selected {
+  z-index: 1;
+  border-radius: calc(var(--ju-day) / 2);
+  background: #f5f5f7;
+  color: #0b0c10;
+  font-weight: 800;
+  transform: scale(1.04);
+}
+
+.ju-day__marks {
+  display: flex;
+  gap: 2px;
+  height: 5px;
+}
+
+.ju-day__marks i {
+  width: 5px;
+  height: 5px;
+  border-radius: 3px;
+  background: #fff;
+}
+
+.ju-day__marks i.is-bar {
+  width: 9px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.ju-day.is-selected .ju-day__marks i {
+  background: #0b0c10;
+}
+
+.ju-week-row__day {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  width: 44px;
+  color: var(--ju-muted);
+}
+
+.ju-week-row__day small {
+  font-size: 13px;
+  text-transform: capitalize;
+}
+
+.ju-week-row__day b {
+  color: #fff;
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.ju-week-row__day.is-today b {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.ju-week-row__items {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ju-week-row__items s {
+  max-width: 100%;
+  padding: 4px 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ju-week-row__items em {
+  color: var(--ju-muted);
+  font-size: 14px;
+  font-style: normal;
+}
+
+@media (max-width: 359px) {
+  .ju-cal-header b {
+    font-size: 18px;
+  }
+
+  .ju-cal-header .ju-piece {
+    width: 42px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is([class^="ju-"], [class*=" ju-"]):not(.ju-toast u) {
+    transition-duration: 0.01ms !important;
+  }
+
+  .ju-skeleton .ju-row {
+    animation: none;
+  }
+}
+
+/* ── Superfici leggere sulla foto ──
+   Liste, pannelli, righe e bottoni hanno un velo bianco quasi trasparente pensato per stare dentro
+   una finestra di vetro. Appoggiati direttamente sullo sfondo prendono un vetro scuro, così si leggono;
+   dentro finestre, sidebar e pannelli il filtro si spegne e restano leggeri come prima (e costano meno). */
+.accordion-stack-item,
+.search-result-item,
+.modular-panel,
+.premium-nav-item,
+.cir-tabs-vertical,
+.overview-search-bar,
+.token-box,
+.wf-user-box,
+.modular-btn-secondary,
+.connected-subpanel,
+.dw-tile,
+.ju-surface {
+  -webkit-backdrop-filter: blur(22px) saturate(140%) brightness(0.62);
+  backdrop-filter: blur(22px) saturate(140%) brightness(0.62);
+}
+
+:is(.app-window-frame, .login-window-frame, .premium-sidebar, .premium-main-content, .login-left-panel, .login-right-panel, .glass-panel, .modular-panel, .saas-sidebar, .saas-card-panel, .dashboard-panel, .auth-panel, .search-results-dropdown, .modular-customizer-drawer, .split-drawer-2fa, .wc-card-frame, .arc-side-panel)
+  :is(.accordion-stack-item, .search-result-item, .modular-panel, .premium-nav-item, .cir-tabs-vertical, .overview-search-bar, .token-box, .wf-user-box, .modular-btn-secondary, .connected-subpanel, .dw-tile, .ju-surface) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Chi chiede meno trasparenza ha un fondo pieno al posto del vetro */
+@media (prefers-reduced-transparency: reduce) {
+  .ju-appbar__frame,
+  .ju-tabbar__box,
+  .ju-tabbar__search,
+  .ju-row,
+  .ju-message__box,
+  .ju-message__rec,
+  .ju-slide,
+  .ju-fab__item,
+  .ju-toast,
+  .ju-cal-header .ju-piece {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--ju-surface);
+  }
+
+  .accordion-stack-item,
+  .search-result-item,
+  .modular-panel,
+  .premium-nav-item,
+  .cir-tabs-vertical,
+  .overview-search-bar,
+  .token-box,
+  .wf-user-box,
+  .modular-btn-secondary,
+  .connected-subpanel,
+  .dw-tile,
+  .ju-surface {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background-color: #17171d;
+  }
+}
