@@ -834,8 +834,9 @@ const html = (body: string, status = 200, ttl = 3600) =>
 /** The SEO page for a path, or null when the path belongs to the app. */
 export function seoRoute(url: URL, store: SongStore): Response | null {
   const p = url.pathname.replace(/\/+$/, '') || '/';
+  if (url.pathname === '/en/') return Response.redirect(url.origin + '/en/chords', 301);
   if (p !== url.pathname && url.pathname !== '/') return Response.redirect(url.origin + p + url.search, 301);
-  if (p === '/en') return Response.redirect(url.origin + '/en/chords', 302);
+  if (p === '/en') return Response.redirect(url.origin + '/en/chords', 301);
   if (p === '/robots.txt') return new Response(ROBOTS, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
   if (p === '/sitemap.xml') {
     const songs = Object.keys(store).sort();

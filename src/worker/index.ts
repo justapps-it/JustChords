@@ -180,9 +180,15 @@ async function site(req: Request, url: URL, env: Env, ctx: { waitUntil(p: Promis
     if (res.status === 200) ctx.waitUntil(edge.put(key, res.clone()));
     return res;
   }
+  if (p === '/index.html') return Response.redirect(url.origin + '/' + url.search, 301);
   const res = await env.ASSETS.fetch(req);
-  // App routes other than the home are the same empty shell: keep them out of the index.
-  if ((res.headers.get('content-type') ?? '').includes('text/html') && !['/privacy', '/terms', '/delete-account'].includes(p)) {
+  if ((res.headers.get('content-type') ?? '').includes('text/html')) {
+    // The app is hash-routed: the only real paths are the legal pages and the share target.
+    // They are the same shell as the home, so they stay out of the index; anything else is a real 404.
+    if (!['/privacy', '/terms', '/delete-account', '/share'].includes(p)) {
+      const T = !p.startsWith('/en');
+      return new Response(page({ lang: T ? 'it' : 'en', path: p, title: T ? 'Pagina non trovata | Just Chords' : 'Page not found | Just Chords', desc: '', body: `<h1>${T ? 'Pagina non trovata' : 'Page not found'}</h1><p><a href="${T ? '/accordi' : '/en/chords'}">${T ? 'Cerca gli accordi di una canzone' : 'Find song chords'}</a></p>` }).replace('<head>', '<head>\n<meta name="robots" content="noindex">'), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } });
+    }
     const h = new Headers(res.headers);
     h.set('x-robots-tag', 'noindex');
     return new Response(res.body, { status: res.status, headers: h });
